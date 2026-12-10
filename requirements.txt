@@ -1,0 +1,4 @@
+Plaintext
+flask
+psycopg2-binary
+gunicorn
