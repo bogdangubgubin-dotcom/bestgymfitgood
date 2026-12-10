@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>GYM Pass Mini App</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        :root {
+            --bg: #0e1621;
+            --card: #17212b;
+            --elevated: #242f3d;
+            --border: #1e2c3a;
+            --text: #f5f5f5;
+            --muted: #7f91a4;
+            --accent: #3e99e8;
+            --green: #4dcd5e;
+            --red: #e53935;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background: var(--bg); color: var(--text); padding: 14px 14px 80px 14px; }
+        .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 12px; }
+        h2 { font-size: 18px; margin-bottom: 10px; color: var(--accent); }
+        h3 { font-size: 15px; margin-bottom: 8px; }
+        .muted { color: var(--muted); font-size: 13px; }
+        .qr-wrap { background: #fff; padding: 16px; border-radius: 16px; display: inline-flex; justify-content: center; align-items: center; margin: 12px 0; }
+        .badge { display: inline-block; padding: 4px 10px; border-radius: 10px; font-size: 12px; font-weight: 700; }
+        .badge-green { background: rgba(77, 205, 94, 0.2); color: var(--green); }
+        .badge-red { background: rgba(229, 57, 53, 0.2); color: var(--red); }
+        .badge-blue { background: rgba(62, 153, 232, 0.2); color: var(--accent); }
+        button { width: 100%; padding: 12px; border: none; border-radius: 12px; background: var(--accent); color: #fff; font-weight: 600; font-size: 15px; cursor: pointer; margin-top: 8px; }
+        button:active { opacity: 0.85; }
+        button.btn-green { background: #2e7d32; }
+        button.btn-red { background: var(--red); }
+        button.btn-sec { background: var(--elevated); color: var(--text); }
+        input, select, textarea { width: 100%; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--elevated); color: var(--text); font-size: 14px; margin-top: 6px; outline: none; }
+        .nav-bar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--card); border-top: 1px solid var(--border); display: flex; justify-content: space-around; padding: 8px 4px; z-index: 100; }
+        .nav-item { background: transparent; border: none; color: var(--muted); font-size: 11px; display: flex; flex-direction: column; align-items: center; gap: 3px; width: auto; margin: 0; padding: 4px 8px; }
+        .nav-item.active { color: var(--accent); font-weight: 700; }
+        .nav-icon { font-size: 18px; }
+        .tab-page { display: none; }
+        .tab-page.active { display: block; }
+        .plan-card { background: var(--elevated); border-radius: 12px; padding: 12px; margin-bottom: 8px; border: 1px solid var(--border); }
+        .locker-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--elevated); border: 1px solid var(--accent); padding: 7px 11px; border-radius: 10px; font-size: 13px; margin: 4px; cursor: pointer; }
+        .row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    </style>
+</head>
+<body>
+
+    <!-- ВКЛАДКА 1: ПРОПУСК (QR-КОД И ТЕКУЩИЙ АБОНЕМЕНТ) -->
+    <div id="tab-pass" class="tab-page active">
+        <div class="card" style="text-align:center;">
+            <div class="row-between">
+                <span id="client-name" style="font-weight:700; font-size:15px;">Загрузка...</span>
+                <span id="active-locker-badge" class="badge badge-green" style="display:none;">🔑 Кабинка №0</span>
+            </div>
+
+            <div class="qr-wrap">
+                <div id="qrcode"></div>
+            </div>
+            <div class="muted" style="font-size:12px;">Покажите этот QR-код администратору на входе.<br>Код обновляется автоматически каждые 60 сек.</div>
+            <button class="btn-sec" onclick="refreshQR()" style="padding:8px; font-size:13px;">🔄 Обновить QR-код</button>
+        </div>
+
+        <div class="card">
+            <h3>🎫 Ваш текущий абонемент</h3>
+            <div id="current-plan-box" class="muted">Проверка данных...</div>
+        </div>
+    </div>
+
+    <!-- ВКЛАДКА 2: ВСЕ АБОНЕМЕНТЫ -->
+    <div id="tab-plans" class="tab-page">
+        <div class="card">
+            <h2>💳 Абонементы зала</h2>
+            <p class="muted" style="margin-bottom:10px;">
+                🎓 <b>Скидка 10%</b> на все залы для студентов и детей до 18 лет!<br>
+                🏃 В любой абонемент основного зала можно добавить беговую дорожку за <b>+100 грн</b>.
+            </p>
+            <div id="plans-list-container"></div>
+        </div>
+    </div>
+
+    <!-- ВКЛАДКА 3: ИНФО О ЗАЛЕ -->
+    <div id="tab-info" class="tab-page">
+        <div class="card">
+            <h2>📍 Адрес и график работы</h2>
+            <div style="margin-bottom:12px;">
+                <div class="muted">Адрес зала:</div>
+                <div id="gym-address" style="font-weight:600; margin-top:3px;">...</div>
+            </div>
+            <div>
+                <div class="muted">График работы:</div>
+                <pre id="gym-schedule" style="font-family:inherit; font-weight:600; margin-top:3px; white-space:pre-wrap;">...</pre>
+            </div>
+        </div>
+    </div>
+
+    <!-- ВКЛАДКА 4: ПАНЕЛЬ АДМИНИСТРАТОРА -->
+    <div id="tab-admin" class="tab-page">
+        <div class="card">
+            <h2>📷 Вход клиента (Сканер QR)</h2>
+            <button onclick="openTgScanner()">📷 Сканировать QR-код клиента</button>
+            <input type="text" id="manual-qr-input" placeholder="Или вставьте код / ID вручную...">
+            <button class="btn-sec" onclick="manualLookup()" style="padding:9px; font-size:13px;">🔍 Найти клиента</button>
+
+            <!-- КАРТОЧКА НАЙДЕННОГО КЛИЕНТА -->
+            <div id="scanned-client-card" style="display:none; margin-top:12px; background:var(--elevated); padding:12px; border-radius:12px; border:1px solid var(--accent);">
+                <div class="row-between">
+                    <b id="sc-name" style="font-size:15px;">Имя</b>
+                    <span id="sc-status-badge" class="badge">Статус</span>
+                </div>
+                <div id="sc-details" class="muted" style="margin:6px 0; line-height:1.4;"></div>
+
+                <!-- Блок выдачи ключа -->
+                <div id="sc-checkin-box" style="margin-top:8px; padding-top:8px; border-top:1px solid var(--border);">
+                    <label class="muted">Номер выдаваемой кабинки:</label>
+                    <input type="number" id="checkin-locker-num" placeholder="Например: 14" min="1">
+                    <button class="btn-green" onclick="confirmCheckin()">✅ Отметить вход и выдать ключ</button>
+                </div>
+
+                <!-- Блок оформления/продления абонемента -->
+                <details style="margin-top:10px;">
+                    <summary style="cursor:pointer; color:var(--accent); font-size:13px; font-weight:600;">💳 Оформить / Продлить абонемент</summary>
+                    <div style="margin-top:8px;">
+                        <select id="assign-plan-select"></select>
+                        <label style="display:flex; align-items:center; gap:8px; margin-top:8px; font-size:13px;">
+                            <input type="checkbox" id="assign-treadmill" style="width:auto; margin:0;"> + Беговая дорожка (+100 грн)
+                        </label>
+                        <label style="display:flex; align-items:center; gap:8px; margin-top:6px; font-size:13px;">
+                            <input type="checkbox" id="assign-student" style="width:auto; margin:0;"> Льгота: студент / до 18 лет (-10%)
+                        </label>
+                        <button onclick="assignPlanToClient()" style="margin-top:8px;">💾 Активировать абонемент</button>
+                    </div>
+                </details>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>🔑 Выход клиента (Сдача ключа)</h2>
+            <p class="muted">Нажмите на занятую кабинку или введите номер вручную:</p>
+            <div id="active-lockers-list" style="margin:8px 0;"></div>
+            <div class="row-between">
+                <input type="number" id="checkout-locker-num" placeholder="№ кабинки" style="margin:0;">
+                <button class="btn-red" onclick="confirmCheckout()" style="margin:0; width:auto; padding:11px 16px;">Освободить</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>📢 Рассылка уведомлений всем клиентам</h3>
+            <textarea id="broadcast-text" rows="2" placeholder="Например: Завтра зал работает с 10:00..."></textarea>
+            <button class="btn-sec" onclick="sendBroadcast()">📨 Отправить в Telegram</button>
+        </div>
+    </div>
+
+    <!-- НИЖНЯЯ НАВИГАЦИЯ -->
+    <div class="nav-bar">
+        <button class="nav-item active" onclick="switchTab('pass', this)"><span class="nav-icon">📲</span>Пропуск</button>
+        <button class="nav-item" onclick="switchTab('plans', this)"><span class="nav-icon">💳</span>Тарифы</button>
+        <button class="nav-item" onclick="switchTab('info', this)"><span class="nav-icon">📍</span>О зале</button>
+        <button id="nav-admin-btn" class="nav-item" style="display:none;" onclick="switchTab('admin', this)"><span class="nav-icon">🛡️</span>Админ</button>
+    </div>
+
+    <script>
+        const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+        if (tg) {
+            tg.ready();
+            tg.expand();
+        }
+
+        const initData = tg ? tg.initData : '';
+        const urlParams = new URLSearchParams(window.location.search);
+        const devId = urlParams.get('dev_id') || '1001';
+
+        let currentClient = null;
+        let allPlans = [];
+        let scannedTargetId = null;
+        let qrInstance = null;
+
+        async function apiPost(url, body = {}) {
+            const resp = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ initData, dev_id: devId, ...body })
+            });
+            return await resp.json();
+        }
+
+        function renderQR(text) {
+            const box = document.getElementById('qrcode');
+            box.innerHTML = '';
+            qrInstance = new QRCode(box, {
+                text: text,
+                width: 190,
+                height: 190,
+                colorDark: "#000000",
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel.M
+            });
+        }
+
+        async function refreshQR() {
+            const res = await apiPost('/api/refresh_qr');
+            if (res.status === 'ok') renderQR(res.qr_token);
+        }
+
+        function formatDate(ts) {
+            if (!ts) return '—';
+            return new Date(ts * 1000).toLocaleDateString('ru-RU');
+        }
+
+        async function initApp() {
+            const res = await apiPost('/api/init');
+            if (res.status !== 'ok') {
+                document.getElementById('client-name').innerText = res.message || 'Ошибка доступа';
+                return;
+            }
+
+            currentClient = res.client;
+            allPlans = res.plans || [];
+
+            document.getElementById('client-name').innerText = currentClient.full_name || ('ID: ' + currentClient.tg_id);
+            renderQR(res.qr_token);
+            setInterval(refreshQR, 55000);
+
+            if (currentClient.active_visit) {
+                const b = document.getElementById('active-locker-badge');
+                b.innerText = `🔑 Кабинка №${currentClient.active_visit.locker_num}`;
+                b.style.display = 'inline-block';
+            }
+
+            // Текущий абонемент клиента
+            const planBox = document.getElementById('current-plan-box');
+            const nowSec = Math.floor(Date.now() / 1000);
+            if (!currentClient.plan_id) {
+                planBox.innerHTML = `<span class="badge badge-red">Нет активного абонемента</span><div style="margin-top:6px;">Оформить абонемент можно у администратора на ресепшене.</div>`;
+            } else {
+                const isExp = currentClient.expires_at > 0 && currentClient.expires_at < nowSec;
+                const visitsTxt = currentClient.visits_left === -1 ? 'Безлимит' : `${currentClient.visits_left} посещений`;
+                planBox.innerHTML = `
+                    <div style="font-size:15px; font-weight:700; color:var(--text); margin-bottom:4px;">${currentClient.plan_name}</div>
+                    <div>Статус: ${isExp ? '<span class="badge badge-red">Истёк</span>' : '<span class="badge badge-green">Активен</span>'}</div>
+                    <div style="margin-top:6px;">Остаток: <b>${visitsTxt}</b></div>
+                    <div>Действует до: <b>${formatDate(currentClient.expires_at)}</b></div>
+                `;
+            }
+
+            // Список всех тарифов
+            const plansContainer = document.getElementById('plans-list-container');
+            const assignSelect = document.getElementById('assign-plan-select');
+            plansContainer.innerHTML = '';
+            assignSelect.innerHTML = '';
+
+            allPlans.forEach(p => {
+                const studentPrice = Math.round(p.base_price * 0.9);
+                const card = document.createElement('div');
+                card.className = 'plan-card';
+                card.innerHTML = `
+                    <div class="row-between">
+                        <b>${p.name}</b>
+                        <span class="badge badge-blue">${p.base_price} грн</span>
+                    </div>
+                    <div class="muted" style="margin-top:4px;">
+                        Срок: ${p.days} дней • Студентам / до 18 лет: <b>${studentPrice} грн</b>
+                        ${p.can_add_treadmill ? `<br>+ Беговая дорожка: <b>${p.base_price + p.treadmill_addon} грн</b> (льготный: ${Math.round((p.base_price + p.treadmill_addon)*0.9)} грн)` : ''}
+                    </div>
+                `;
+                plansContainer.appendChild(card);
+
+                const opt = document.createElement('option');
+                opt.value = p.id;
+                opt.innerText = `${p.name} — ${p.base_price} грн`;
+                assignSelect.appendChild(opt);
+            });
+
+            // Информация о зале
+            document.getElementById('gym-address').innerText = res.gym_info.address;
+            document.getElementById('gym-schedule').innerText = res.gym_info.schedule;
+
+            // Если это админ — показываем вкладку управления
+            if (currentClient.role === 'admin') {
+                document.getElementById('nav-admin-btn').style.display = 'flex';
+                loadAdminDashboard();
+            }
+        }
+
+        function switchTab(tabId, btn) {
+            document.querySelectorAll('.tab-page').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+            document.getElementById('tab-' + tabId).classList.add('active');
+            btn.classList.add('active');
+            if (tabId === 'admin') loadAdminDashboard();
+        }
+
+        // ================= ЛОГИКА АДМИНА =================
+
+        function openTgScanner() {
+            if (tg && tg.showScanQrPopup) {
+                tg.showScanQrPopup({ text: 'Наведите камеру на QR-код клиента' }, (qrText) => {
+                    tg.closeScanQrPopup();
+                    processScannedCode(qrText);
+                    return true;
+                });
+            } else {
+                alert('Камера доступна только внутри мобильного приложения Telegram. Введите код в поле ниже.');
+            }
+        }
+
+        function manualLookup() {
+            const val = document.getElementById('manual-qr-input').value.trim();
+            if (val) processScannedCode(val);
+        }
+
+        async function processScannedCode(qrText) {
+            const res = await apiPost('/api/admin/scan', { qr_text: qrText });
+            if (res.status !== 'ok') {
+                alert(res.message || 'Ошибка сканирования');
+                return;
+            }
+            const t = res.target;
+            scannedTargetId = t.tg_id;
+
+            document.getElementById('scanned-client-card').style.display = 'block';
+            document.getElementById('sc-name').innerText = `${t.full_name || 'Клиент'} (ID: ${t.tg_id})`;
+
+            const badge = document.getElementById('sc-status-badge');
+            if (res.is_valid) {
+                badge.className = 'badge badge-green';
+                badge.innerText = 'Доступ разрешён';
+            } else {
+                badge.className = 'badge badge-red';
+                badge.innerText = 'Нет абонемента / Истёк';
+            }
+
+            const vLeft = t.visits_left === -1 ? 'Безлимит' : `${t.visits_left} пос.`;
+            document.getElementById('sc-details').innerHTML = `
+                Тариф: <b>${t.plan_name || 'Не оформлен'}</b><br>
+                Остаток: <b>${vLeft}</b> • До: <b>${formatDate(t.expires_at)}</b>
+                ${t.active_visit ? `<br><span style="color:var(--green);">Сейчас в зале (Кабинка №${t.active_visit.locker_num})</span>` : ''}
+            `;
+            document.getElementById('assign-student').checked = Boolean(t.is_student);
+        }
+
+        async function confirmCheckin() {
+            const lockerNum = parseInt(document.getElementById('checkin-locker-num').value);
+            if (!scannedTargetId || !lockerNum) {
+                alert('Введите номер кабинки!');
+                return;
+            }
+            const res = await apiPost('/api/admin/checkin', {
+                target_tg_id: scannedTargetId,
+                locker_num: lockerNum
+            });
+            alert(res.message);
+            if (res.status === 'ok') {
+                document.getElementById('checkin-locker-num').value = '';
+                document.getElementById('scanned-client-card').style.display = 'none';
+                loadAdminDashboard();
+            }
+        }
+
+        async function confirmCheckout(lockerOverride = null) {
+            const lockerNum = lockerOverride || parseInt(document.getElementById('checkout-locker-num').value);
+            if (!lockerNum) {
+                alert('Укажите номер кабинки!');
+                return;
+            }
+            const res = await apiPost('/api/admin/checkout', { locker_num: lockerNum });
+            alert(res.message);
+            if (res.status === 'ok') {
+                document.getElementById('checkout-locker-num').value = '';
+                loadAdminDashboard();
+            }
+        }
+
+        async function assignPlanToClient() {
+            if (!scannedTargetId) return;
+            const planId = document.getElementById('assign-plan-select').value;
+            const addTm = document.getElementById('assign-treadmill').checked;
+            const isStud = document.getElementById('assign-student').checked;
+
+            const res = await apiPost('/api/admin/assign_plan', {
+                target_tg_id: scannedTargetId,
+                plan_id: planId,
+                add_treadmill: addTm,
+                is_student: isStud
+            });
+            alert(res.message);
+            if (res.status === 'ok') {
+                // Обновляем карточку клиента на экране админа
+                document.getElementById('sc-status-badge').className = 'badge badge-green';
+                document.getElementById('sc-status-badge').innerText = 'Абонемент активирован';
+            }
+        }
+
+        async function loadAdminDashboard() {
+            const res = await apiPost('/api/admin/dashboard');
+            if (res.status !== 'ok') return;
+
+            const box = document.getElementById('active-lockers-list');
+            if (!res.active_visits.length) {
+                box.innerHTML = '<span class="muted">Сейчас в зале никого нет (все кабинки свободны).</span>';
+                return;
+            }
+            box.innerHTML = res.active_visits.map(v => `
+                <div class="locker-chip" onclick="if(confirm('Клиент ${v.client_name} сдал ключ №${v.locker_num}?')) confirmCheckout(${v.locker_num})">
+                    🔑 <b>№${v.locker_num}</b> — ${v.client_name} ✕
+                </div>
+            `).join('');
+        }
+
+        async function sendBroadcast() {
+            const txt = document.getElementById('broadcast-text').value.trim();
+            if (!txt) return;
+            if (!confirm('Отправить сообщение всем клиентам в базе?')) return;
+            const res = await apiPost('/api/admin/broadcast', { text: txt });
+            alert(res.message);
+            if (res.status === 'ok') document.getElementById('broadcast-text').value = '';
+        }
+
+        initApp();
+    </script>
+</body>
+</html>
