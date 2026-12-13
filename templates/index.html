@@ -8,136 +8,321 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <style>
         :root {
-            --bg: #0e1621;
-            --card: #17212b;
-            --elevated: #242f3d;
-            --border: #22303f;
-            --text: #f5f5f5;
-            --muted: #8699ad;
-            --accent: #3e99e8;
-            --green: #4dcd5e;
+            --bg: #0b0f14;
+            --bg-gradient: radial-gradient(circle at 50% 0%, #1c1316 0%, #0b0f14 100%);
+            --card: #131922;
+            --elevated: #1a222e;
+            --border: #242c38;
+            --border-glow: rgba(229, 57, 53, 0.25);
+            --text: #f5f7fa;
+            --muted: #8e9cae;
+            --accent: #e53935;
+            --accent-hover: #d32f2f;
+            --accent-glow: rgba(229, 57, 53, 0.35);
+            --green: #2ecc71;
+            --green-bg: rgba(46, 204, 113, 0.15);
             --red: #e53935;
-            --pink: #ec407a;
+            --pink: #ff4081;
+            --gold: #f39c12;
+            --gold-bg: rgba(243, 156, 18, 0.12);
         }
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+
+        * { 
+            box-sizing: border-box; 
+            margin: 0; 
+            padding: 0; 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; 
+            -webkit-tap-highlight-color: transparent;
+        }
+
         body {
             background: var(--bg);
+            background-image: var(--bg-gradient);
             color: var(--text);
-            padding: 14px 14px 86px 14px;
+            padding: 16px 16px 94px 16px;
             min-height: 100vh;
             overflow-x: hidden;
+            letter-spacing: -0.1px;
         }
 
         .app-shell {
             width: 100%;
-            max-width: 680px;
+            max-width: 620px;
             margin: 0 auto;
         }
 
-        .card {
-            background: var(--card);
-            border: 1px solid var(--border);
-            border-radius: 16px;
-            padding: 16px;
-            margin-bottom: 14px;
+        /* ХЕДЕР С БРЕНДИНГОМ */
+        .app-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 18px;
+            padding: 4px 6px;
         }
-        h2 { font-size: 17px; margin-bottom: 10px; color: var(--accent); font-weight: 700; }
-        h3 { font-size: 15px; margin-bottom: 8px; font-weight: 700; }
-        .muted { color: var(--muted); font-size: 13px; }
-        .section-note { font-size: 12px; color: var(--muted); margin-bottom: 10px; line-height: 1.35; }
-
-        .qr-wrap { background: #fff; padding: 16px; border-radius: 16px; display: inline-flex; justify-content: center; align-items: center; margin: 12px 0; }
-        .badge { display: inline-block; padding: 4px 10px; border-radius: 10px; font-size: 12px; font-weight: 700; white-space: nowrap; }
-        .badge-green { background: rgba(77, 205, 94, 0.2); color: var(--green); }
-        .badge-red { background: rgba(229, 57, 53, 0.2); color: var(--red); }
-        .badge-blue { background: rgba(62, 153, 232, 0.2); color: var(--accent); }
-
-        button {
-            width: 100%;
-            padding: 11px 14px;
-            border: none;
-            border-radius: 12px;
-            background: var(--accent);
+        .app-logo {
+            font-size: 20px;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
             color: #fff;
+        }
+        .app-logo span {
+            color: var(--accent);
+            text-shadow: 0 0 12px rgba(229, 57, 53, 0.5);
+        }
+        .user-status-pill {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 20px;
+            padding: 5px 12px;
+            font-size: 12px;
             font-weight: 600;
-            font-size: 14px;
-            cursor: pointer;
-            margin-top: 8px;
-            transition: opacity 0.15s ease, transform 0.1s ease;
+            color: var(--muted);
+            display: flex;
+            align-items: center;
+            gap: 6px;
         }
-        button:hover { opacity: 0.94; }
-        button:active { transform: scale(0.99); opacity: 0.85; }
-        button.btn-green { background: #2e7d32; }
-        button.btn-red { background: var(--red); }
-        button.btn-warn { background: #c64718; }
-        button.btn-sec { background: var(--elevated); color: var(--text); border: 1px solid var(--border); }
-
-        input, select, textarea {
-            width: 100%;
-            padding: 10px 12px;
-            border-radius: 11px;
-            border: 1px solid var(--border);
-            background: var(--elevated);
-            color: var(--text);
-            font-size: 14px;
-            margin-top: 4px;
-            outline: none;
+        .user-status-pill .indicator {
+            width: 7px;
+            height: 7px;
+            background: var(--accent);
+            border-radius: 50%;
+            box-shadow: 0 0 8px var(--accent);
         }
-        input:focus, textarea:focus, select:focus { border-color: var(--accent); }
 
-        /* НАВИГАЦИЯ (НИЖНЯЯ НА МОБИЛЬНЫХ, ВЕРХНЯЯ НА ПК) */
+        /* НАВИГАЦИЯ В СТИЛЕ TG MINI APP */
         .nav-bar {
             position: fixed;
             bottom: 0;
             left: 0;
             right: 0;
-            background: var(--card);
-            border-top: 1px solid var(--border);
+            background: rgba(19, 25, 34, 0.94);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-top: 1px solid rgba(255, 255, 255, 0.06);
             display: flex;
             justify-content: space-around;
-            padding: 8px 6px;
-            z-index: 100;
+            padding: 10px 8px env(safe-area-inset-bottom, 10px) 8px;
+            z-index: 1000;
+            box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.4);
         }
         .nav-item {
             background: transparent;
             border: none;
             color: var(--muted);
             font-size: 11px;
+            font-weight: 500;
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 3px;
-            width: auto;
+            gap: 4px;
+            width: 22%;
             margin: 0;
-            padding: 5px 10px;
-            border-radius: 10px;
+            padding: 6px 4px;
+            border-radius: 12px;
+            transition: all 0.2s ease;
         }
-        .nav-item.active { color: var(--accent); font-weight: 700; background: rgba(62, 153, 232, 0.12); }
-        .nav-icon { font-size: 18px; }
+        .nav-icon { 
+            font-size: 20px; 
+            margin-bottom: 2px;
+            transition: transform 0.2s ease;
+        }
+        .nav-item.active { 
+            color: #fff; 
+            font-weight: 700; 
+            background: rgba(229, 57, 53, 0.12); 
+            border: 1px solid rgba(229, 57, 53, 0.25);
+        }
+        .nav-item.active .nav-icon {
+            transform: scale(1.1);
+        }
+
+        /* КАРТОЧКИ */
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 18px;
+            margin-bottom: 16px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+            position: relative;
+            overflow: hidden;
+        }
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, rgba(229, 57, 53, 0.3), transparent);
+        }
+
+        h2 { 
+            font-size: 17px; 
+            margin-bottom: 12px; 
+            color: #fff; 
+            font-weight: 800; 
+            display: flex; 
+            align-items: center; 
+            gap: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+        h2::before {
+            content: '';
+            display: inline-block;
+            width: 4px;
+            height: 15px;
+            background: var(--accent);
+            border-radius: 2px;
+            box-shadow: 0 0 8px var(--accent);
+        }
+        h3 { font-size: 15px; margin-bottom: 10px; font-weight: 700; color: #fff; }
+        .muted { color: var(--muted); font-size: 13px; line-height: 1.4; }
+        .section-note { 
+            font-size: 12px; 
+            color: var(--muted); 
+            margin-bottom: 14px; 
+            line-height: 1.45; 
+            background: rgba(255, 255, 255, 0.03); 
+            padding: 10px 12px; 
+            border-radius: 10px;
+            border-left: 2px solid var(--accent);
+        }
+
+        /* QR-КОД */
+        .qr-wrap { 
+            background: #ffffff; 
+            padding: 18px; 
+            border-radius: 20px; 
+            display: inline-flex; 
+            justify-content: center; 
+            align-items: center; 
+            margin: 16px 0; 
+            box-shadow: 0 0 25px rgba(229, 57, 53, 0.25);
+            border: 3px solid rgba(229, 57, 53, 0.3);
+        }
+
+        /* БЕЙДЖИ */
+        .badge { 
+            display: inline-flex; 
+            align-items: center; 
+            gap: 4px;
+            padding: 4px 10px; 
+            border-radius: 10px; 
+            font-size: 12px; 
+            font-weight: 700; 
+            white-space: nowrap; 
+        }
+        .badge-green { background: var(--green-bg); color: var(--green); border: 1px solid rgba(46, 204, 113, 0.25); }
+        .badge-red { background: rgba(229, 57, 53, 0.15); color: var(--red); border: 1px solid rgba(229, 57, 53, 0.25); }
+        .badge-blue { background: rgba(255, 255, 255, 0.06); color: #fff; border: 1px solid rgba(255, 255, 255, 0.1); }
+        .badge-gold { background: var(--gold-bg); color: var(--gold); border: 1px solid rgba(243, 156, 18, 0.25); }
+
+        /* КНОПКИ */
+        button {
+            width: 100%;
+            padding: 13px 16px;
+            border: none;
+            border-radius: 12px;
+            background: var(--accent);
+            color: #fff;
+            font-weight: 700;
+            font-size: 14px;
+            cursor: pointer;
+            margin-top: 8px;
+            transition: all 0.2s ease;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 4px 12px var(--accent-glow);
+        }
+        button:hover { 
+            background: var(--accent-hover); 
+            box-shadow: 0 6px 16px rgba(229, 57, 53, 0.45);
+        }
+        button:active { transform: scale(0.98); opacity: 0.9; }
+        button.btn-green { background: #2e7d32; box-shadow: 0 4px 12px rgba(46, 125, 50, 0.3); }
+        button.btn-red { background: var(--red); }
+        button.btn-warn { background: #d35400; }
+        button.btn-sec { 
+            background: var(--elevated); 
+            color: var(--text); 
+            border: 1px solid var(--border); 
+            box-shadow: none;
+        }
+        button.btn-sec:hover { background: rgba(255,255,255,0.04); border-color: var(--accent); }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 12px 14px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            background: var(--elevated);
+            color: var(--text);
+            font-size: 14px;
+            margin-top: 5px;
+            outline: none;
+            transition: all 0.2s ease;
+        }
+        input:focus, textarea:focus, select:focus { 
+            border-color: var(--accent); 
+            box-shadow: 0 0 0 2px var(--border-glow);
+        }
 
         .tab-page { display: none; }
-        .tab-page.active { display: block; }
+        .tab-page.active { display: block; animation: fadeIn 0.25s ease-out; }
 
-        .plan-card { background: var(--elevated); border-radius: 12px; padding: 12px; margin-bottom: 8px; border: 1px solid var(--border); }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* ТАРИФЫ (ДИЗАЙН ИЗ ВТОРОГО ВАРИАНТА) */
+        .plan-card { 
+            background: var(--elevated); 
+            border-radius: 14px; 
+            padding: 16px; 
+            margin-bottom: 12px; 
+            border: 1px solid var(--border); 
+            transition: all 0.2s ease;
+        }
+        .plan-card:hover {
+            border-color: rgba(229, 57, 53, 0.4);
+            background: #1e2736;
+        }
+        .plan-price-badge {
+            background: var(--accent);
+            color: #fff;
+            font-weight: 800;
+            padding: 5px 12px;
+            border-radius: 8px;
+            font-size: 13px;
+        }
+
+        /* СПИСОК КЛИЕНТОВ */
         .client-row {
             display: flex;
             justify-content: space-between;
             align-items: center;
             gap: 10px;
-            padding: 10px 12px;
+            padding: 12px;
             background: var(--elevated);
-            border-radius: 11px;
-            margin-top: 6px;
+            border-radius: 12px;
+            margin-top: 8px;
             cursor: pointer;
             border: 1px solid transparent;
+            transition: all 0.15s ease;
         }
-        .client-row:hover { border-color: var(--accent); background: #293646; }
-        .client-list-scroll { max-height: 290px; overflow-y: auto; padding-right: 2px; }
+        .client-row:hover { border-color: var(--accent); background: #1f2a3a; }
+        .client-list-scroll { max-height: 320px; overflow-y: auto; padding-right: 2px; }
 
         .row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
         .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
 
-        /* СВОРАЧИВАЕМЫЕ СЕКЦИИ ДЛЯ ЧИСТОТЫ ИНТЕРФЕЙСА */
+        /* ДЕТАЛИ / РАСКРЫВАШКИ */
         details.clean-details {
             margin-top: 12px;
             padding-top: 10px;
@@ -152,24 +337,28 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            padding: 4px 0;
+            padding: 6px 0;
             user-select: none;
         }
         details.clean-details > summary::-webkit-details-marker { display: none; }
-        details.clean-details > summary:hover { color: var(--text); }
-        details.clean-details[open] > summary { color: var(--accent); margin-bottom: 6px; }
+        details.clean-details[open] > summary { color: var(--accent); margin-bottom: 8px; }
 
-        /* СТАТИСТИКА ЗАЛА */
+        /* СТАТИСТИКА */
         .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
-        .stat-box { background: var(--elevated); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
-        .stat-num { font-size: 26px; font-weight: 800; line-height: 1.15; margin-top: 4px; }
+        .stat-box { 
+            background: var(--elevated); 
+            border: 1px solid var(--border); 
+            border-radius: 14px; 
+            padding: 14px; 
+        }
+        .stat-num { font-size: 28px; font-weight: 800; line-height: 1.15; margin-top: 4px; }
         .stat-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
 
         /* ПЕРЕКЛЮЧАТЕЛЬ КОМНАТ */
         .room-switcher { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
         .room-tab {
-            padding: 10px 8px;
-            border-radius: 11px;
+            padding: 11px 8px;
+            border-radius: 12px;
             background: var(--elevated);
             border: 1.5px solid var(--border);
             color: var(--muted);
@@ -178,19 +367,21 @@
             text-align: center;
             cursor: pointer;
             margin: 0;
+            box-shadow: none;
+            transition: all 0.2s ease;
         }
-        .room-tab.active-male { border-color: var(--accent); background: rgba(62, 153, 232, 0.18); color: #fff; }
-        .room-tab.active-female { border-color: var(--pink); background: rgba(236, 64, 122, 0.2); color: #fff; }
+        .room-tab.active-male { border-color: var(--accent); background: rgba(229, 57, 53, 0.15); color: #fff; }
+        .room-tab.active-female { border-color: var(--pink); background: rgba(255, 64, 129, 0.15); color: #fff; }
 
         /* СХЕМА РАЗДЕВАЛКИ */
         .locker-room-box {
-            background: #101923;
-            border: 2px solid #2b3c4e;
-            border-radius: 14px;
+            background: #0d121a;
+            border: 2px solid var(--border);
+            border-radius: 16px;
             padding: 12px;
             margin-top: 10px;
         }
-        .locker-room-box.female-mode { border-color: #6d2c48; }
+        .locker-room-box.female-mode { border-color: rgba(255, 64, 129, 0.4); }
         .locker-row { display: grid; grid-template-columns: repeat(9, 1fr); gap: 6px; }
         .locker-aisle {
             height: 32px;
@@ -201,15 +392,15 @@
             font-size: 11px;
             letter-spacing: 2px;
             text-transform: uppercase;
-            border-top: 1px dashed #243342;
-            border-bottom: 1px dashed #243342;
+            border-top: 1px dashed var(--border);
+            border-bottom: 1px dashed var(--border);
             margin: 8px 0;
         }
         .locker-cell {
-            min-height: 46px;
-            border-radius: 8px;
-            border: 1.5px solid #2e7d32;
-            background: rgba(77, 205, 94, 0.14);
+            min-height: 48px;
+            border-radius: 10px;
+            border: 1.5px solid var(--green);
+            background: var(--green-bg);
             color: #a5d6a7;
             display: flex;
             flex-direction: column;
@@ -219,13 +410,12 @@
             padding: 3px 2px;
             text-align: center;
             user-select: none;
-            transition: transform 0.1s ease, border-color 0.15s ease;
+            transition: all 0.15s ease;
         }
-        .locker-cell:hover { border-color: #66bb6a; }
+        .locker-cell:hover { border-color: #66bb6a; transform: translateY(-1px); }
         .locker-cell:active { transform: scale(0.95); }
-        .locker-cell.occupied { border-color: #e53935; background: rgba(229, 57, 53, 0.22); color: #ffcdd2; }
-        .locker-cell.occupied:hover { border-color: #ef5350; }
-        .locker-cell.selected { box-shadow: 0 0 0 2px var(--accent); }
+        .locker-cell.occupied { border-color: var(--red); background: rgba(229, 57, 53, 0.18); color: #ffcdd2; }
+        .locker-cell.selected { box-shadow: 0 0 0 2px var(--accent), 0 0 8px var(--accent); }
         .locker-num { font-size: 13px; font-weight: 800; line-height: 1.1; }
         .locker-owner { font-size: 9px; line-height: 1.15; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; opacity: 0.92; }
 
@@ -233,8 +423,8 @@
             margin-top: 12px;
             background: var(--elevated);
             border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 12px;
+            border-radius: 14px;
+            padding: 14px;
             display: none;
         }
         .hist-item {
@@ -242,67 +432,64 @@
             justify-content: space-between;
             gap: 8px;
             font-size: 12px;
-            padding: 6px 0;
-            border-bottom: 1px solid rgba(255,255,255,0.06);
+            padding: 7px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
         }
         .hist-item:last-child { border-bottom: none; }
 
+        /* ВСПЛЫВАЮЩИЕ УВЕДОМЛЕНИЯ */
         .toast-banner {
             position: fixed;
-            top: 14px;
+            top: 16px;
             left: 50%;
             transform: translateX(-50%);
-            width: calc(100% - 28px);
-            max-width: 520px;
-            padding: 12px 16px;
-            border-radius: 12px;
+            width: calc(100% - 32px);
+            max-width: 480px;
+            padding: 14px 18px;
+            border-radius: 14px;
             font-size: 14px;
             font-weight: 600;
             z-index: 9999;
             display: none;
-            box-shadow: 0 8px 24px rgba(0,0,0,0.55);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.6);
             text-align: center;
+            animation: slideDown 0.3s ease-out;
+        }
+        @keyframes slideDown {
+            from { transform: translate(-50%, -20px); opacity: 0; }
+            to { transform: translate(-50%, 0); opacity: 1; }
         }
         .toast-ok { background: #1b5e20; color: #fff; border: 1px solid #4caf50; }
         .toast-err { background: #b71c1c; color: #fff; border: 1px solid #ef5350; }
 
-        /* АДАПТАЦИЯ ПОД ПЛАНШЕТЫ И КОМПЬЮТЕРЫ */
-        @media (min-width: 900px) {
-            body {
-                padding: 20px 24px 36px 24px;
-            }
-            .app-shell {
-                max-width: 1380px;
-            }
+        @media (min-width: 800px) {
+            body { padding: 24px 24px 40px 24px; }
+            .app-shell { max-width: 1100px; }
             .nav-bar {
                 position: static;
                 border: 1px solid var(--border);
                 border-radius: 16px;
                 justify-content: flex-start;
-                gap: 8px;
+                gap: 10px;
                 padding: 10px 14px;
-                margin-bottom: 16px;
+                margin-bottom: 18px;
+                box-shadow: none;
             }
             .nav-item {
                 flex-direction: row;
-                font-size: 14px;
+                font-size: 13px;
                 gap: 8px;
-                padding: 9px 16px;
+                padding: 10px 16px;
+                width: auto;
             }
-            .nav-icon { font-size: 16px; }
-
+            .nav-icon { font-size: 17px; margin-bottom: 0; }
             .admin-layout {
                 display: grid;
-                grid-template-columns: minmax(420px, 1.15fr) minmax(360px, 0.85fr);
-                gap: 16px;
+                grid-template-columns: 1.1fr 0.9fr;
+                gap: 18px;
                 align-items: start;
             }
-            .locker-cell {
-                min-height: 54px;
-            }
-            .locker-num { font-size: 14px; }
-            .locker-owner { font-size: 10px; }
-            .client-list-scroll { max-height: 360px; }
+            .client-list-scroll { max-height: 420px; }
         }
     </style>
 </head>
@@ -311,6 +498,15 @@
     <div id="toast-box" class="toast-banner"></div>
 
     <div class="app-shell">
+        <!-- ВЕРХНИЙ БРЕНД-БАР -->
+        <div class="app-header">
+            <div class="app-logo">GYM <span>PASS</span></div>
+            <div class="user-status-pill">
+                <span class="indicator"></span>
+                <span id="client-top-name">Загрузка...</span>
+            </div>
+        </div>
+
         <!-- НАВИГАЦИЯ -->
         <div class="nav-bar">
             <button type="button" class="nav-item active" onclick="switchTab('pass', this)"><span class="nav-icon">📲</span>Пропуск</button>
@@ -322,16 +518,16 @@
         <!-- ВКЛАДКА 1: ПРОПУСК -->
         <div id="tab-pass" class="tab-page active">
             <div class="card" style="text-align:center;">
-                <div class="row-between">
-                    <span id="client-name" style="font-weight:700; font-size:16px;">Загрузка...</span>
+                <div class="row-between" style="margin-bottom: 12px;">
+                    <span id="client-name" style="font-weight:800; font-size:17px; color:#fff;">Загрузка...</span>
                     <span id="active-locker-badge" class="badge badge-green" style="display:none;">🔑 Кабинка №0</span>
                 </div>
 
                 <div class="qr-wrap">
                     <div id="qrcode"></div>
                 </div>
-                <div class="muted" style="font-size:12px;">Покажите этот QR-код администратору на входе.<br>Код обновляется автоматически каждые 60 сек.</div>
-                <button type="button" class="btn-sec" onclick="refreshQR()" style="max-width:260px; margin:10px auto 0 auto; padding:9px; font-size:13px;">🔄 Обновить QR-код</button>
+                <div class="muted" style="font-size:12px; margin-top: 4px;">Покажите этот QR-код администратору на входе.<br>Код обновляется автоматически каждые 60 сек.</div>
+                <button type="button" class="btn-sec" onclick="refreshQR()" style="max-width:260px; margin:14px auto 0 auto; padding:10px 14px; font-size:13px;">🔄 Обновить QR-код</button>
             </div>
 
             <div class="card">
@@ -356,13 +552,13 @@
         <div id="tab-info" class="tab-page">
             <div class="card">
                 <h2>📍 Адрес и график работы</h2>
-                <div style="margin-bottom:12px;">
+                <div style="margin-bottom:14px;">
                     <div class="muted">Адрес зала:</div>
-                    <div id="gym-address" style="font-weight:600; margin-top:3px;">...</div>
+                    <div id="gym-address" style="font-weight:700; color:#fff; margin-top:4px; font-size:15px;">...</div>
                 </div>
                 <div>
                     <div class="muted">График работы:</div>
-                    <pre id="gym-schedule" style="font-family:inherit; font-weight:600; margin-top:3px; white-space:pre-wrap;">...</pre>
+                    <pre id="gym-schedule" style="font-family:inherit; font-weight:700; color:#fff; margin-top:4px; white-space:pre-wrap; font-size:14px; line-height:1.5;">...</pre>
                 </div>
             </div>
         </div>
@@ -393,7 +589,7 @@
                             <h2 style="margin:0;">🚪 Раздевалки</h2>
                             <span id="locker-counter-badge" class="badge badge-blue">0 / 18 занято</span>
                         </div>
-                        <p class="section-note" style="margin-top:6px;">Нажмите на шкафчик, чтобы выдать ключ, освободить его или посмотреть последние 5 посещений.</p>
+                        <p class="section-note" style="margin-top:8px;">Нажмите на шкафчик, чтобы выдать ключ, освободить его или посмотреть последние 5 посещений.</p>
 
                         <div class="room-switcher">
                             <button type="button" id="btn-room-male" class="room-tab active-male" onclick="switchRoom('male')">👨 Мужская (<span id="cnt-male">0</span>/18)</button>
@@ -408,14 +604,14 @@
 
                         <div id="locker-inspector" class="locker-inspector">
                             <div class="row-between">
-                                <b id="li-title" style="font-size:15px;">Кабинка №1</b>
+                                <b id="li-title" style="font-size:15px; color:#fff;">Кабинка №1</b>
                                 <span id="li-status" class="badge">Свободна</span>
                             </div>
                             <div id="li-current-info" class="muted" style="margin-top:6px;"></div>
-                            <div id="li-actions" style="margin-top:6px;"></div>
+                            <div id="li-actions" style="margin-top:8px;"></div>
 
-                            <div style="margin-top:10px; padding-top:8px; border-top:1px solid var(--border);">
-                                <div class="muted" style="font-size:12px; font-weight:600; margin-bottom:4px;">🕒 Последние 5 посещений:</div>
+                            <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
+                                <div class="muted" style="font-size:12px; font-weight:700; color:#fff; margin-bottom:5px;">🕒 Последние 5 посещений:</div>
                                 <div id="li-history-list" class="muted" style="font-size:12px;">Загрузка...</div>
                             </div>
                         </div>
@@ -428,11 +624,11 @@
                         <h2>👤 Вход и клиент</h2>
                         <button type="button" onclick="openTgScanner()">📷 Сканировать QR-код</button>
                         <input type="text" id="manual-qr-input" placeholder="Поиск по ID, @username или имени...">
-                        <button type="button" class="btn-sec" onclick="manualLookup()" style="padding:9px; font-size:13px;">🔍 Найти клиента</button>
+                        <button type="button" class="btn-sec" onclick="manualLookup()" style="padding:10px; font-size:13px;">🔍 Найти клиента</button>
 
-                        <div id="scanned-client-card" style="display:none; margin-top:12px; background:var(--elevated); padding:14px; border-radius:12px; border:1px solid var(--accent);">
+                        <div id="scanned-client-card" style="display:none; margin-top:12px; background:var(--elevated); padding:14px; border-radius:14px; border:1px solid var(--accent);">
                             <div class="row-between">
-                                <b id="sc-name" style="font-size:15px;">Имя</b>
+                                <b id="sc-name" style="font-size:15px; color:#fff;">Имя</b>
                                 <span id="sc-status-badge" class="badge">Статус</span>
                             </div>
                             <div id="sc-details" class="muted" style="margin:8px 0; line-height:1.45;"></div>
@@ -491,7 +687,7 @@
                                 </div>
                             </details>
 
-                            <!-- ДОПОЛНИТЕЛЬНЫЕ НАСТРОЙКИ И ОПАСНЫЕ ДЕЙСТВИЯ -->
+                            <!-- ДОПОЛНИТЕЛЬНЫЕ НАСТРОЙКИ -->
                             <details class="clean-details">
                                 <summary>⚙️ Раздевалка и управление профилем <span>▾</span></summary>
                                 <div style="margin-top:8px;">
@@ -512,13 +708,13 @@
 
                     <div class="card">
                         <h3>👥 База клиентов</h3>
-                        <p class="section-note">Нажмите на клиента, чтобы открыть его карточку справа.</p>
+                        <p class="section-note">Нажмите на клиента, чтобы открыть его карточку.</p>
                         <div id="admin-clients-list" class="muted client-list-scroll">Загрузка списка...</div>
                     </div>
 
                     <div class="card">
                         <details class="clean-details" style="margin-top:0; padding-top:0; border-top:none;">
-                            <summary style="font-size:15px; color:var(--text);">📢 Рассылка всем клиентам <span>▾</span></summary>
+                            <summary style="font-size:15px; color:var(--text); font-weight: 700;">📢 Рассылка всем клиентам <span>▾</span></summary>
                             <div style="margin-top:8px;">
                                 <textarea id="broadcast-text" rows="2" placeholder="Например: Завтра зал работает с 10:00..."></textarea>
                                 <button type="button" class="btn-sec" onclick="sendBroadcast()">📨 Отправить в Telegram</button>
@@ -585,7 +781,7 @@
                 text: text,
                 width: 190,
                 height: 190,
-                colorDark: "#000000",
+                colorDark: "#0b0f14",
                 colorLight: "#ffffff",
                 correctLevel: QRCode.CorrectLevel.M
             });
@@ -645,7 +841,9 @@
             allPlans = res.plans || [];
             totalLockersCount = res.gym_info.total_lockers || 18;
 
-            document.getElementById('client-name').innerText = currentClient.full_name || ('ID: ' + currentClient.tg_id);
+            const displayName = currentClient.full_name || ('ID: ' + currentClient.tg_id);
+            document.getElementById('client-name').innerText = displayName;
+            document.getElementById('client-top-name').innerText = displayName.split(' ')[0] || 'Клиент';
             renderQR(res.qr_token);
             setInterval(refreshQR, 55000);
 
@@ -659,13 +857,13 @@
             const planBox = document.getElementById('current-plan-box');
             const nowSec = Math.floor(Date.now() / 1000);
             if (!currentClient.plan_id) {
-                planBox.innerHTML = `<span class="badge badge-red">Нет активного абонемента</span><div style="margin-top:6px;">Оформить абонемент можно у администратора на ресепшене.</div>`;
+                planBox.innerHTML = `<span class="badge badge-red">Нет активного абонемента</span><div style="margin-top:8px;">Оформить абонемент можно у администратора на ресепшене.</div>`;
             } else {
                 const isExp = currentClient.expires_at > 0 && currentClient.expires_at < nowSec;
                 const visitsTxt = currentClient.visits_left === -1 ? 'Безлимит' : `${currentClient.visits_left} посещений`;
                 planBox.innerHTML = `
-                    <div style="font-size:15px; font-weight:700; color:var(--text); margin-bottom:4px;">${currentClient.plan_name}</div>
-                    <div>Статус: ${isExp ? '<span class="badge badge-red">Истёк</span>' : '<span class="badge badge-green">Активен</span>'}</div>
+                    <div style="font-size:16px; font-weight:700; color:#fff; margin-bottom:6px;">${currentClient.plan_name}</div>
+                    <div style="margin-bottom:6px;">Статус: ${isExp ? '<span class="badge badge-red">Истёк</span>' : '<span class="badge badge-green">Активен</span>'}</div>
                     <div style="margin-top:6px;">Остаток: <b>${visitsTxt}</b></div>
                     <div>Действует до: <b>${formatDate(currentClient.expires_at)}</b></div>
                 `;
@@ -682,13 +880,14 @@
                 card.className = 'plan-card';
                 card.innerHTML = `
                     <div class="row-between">
-                        <b>${p.name}</b>
-                        <span class="badge badge-blue">${p.base_price} грн</span>
+                        <b style="color: #fff; font-size: 15px;">${p.name}</b>
+                        <span class="plan-price-badge">${p.base_price} грн</span>
                     </div>
-                    <div class="muted" style="margin-top:4px;">
-                        Срок: ${p.days} дней • Студентам / до 18 лет: <b>${studentPrice} грн</b>
-                        ${p.can_add_treadmill ? `<br>+ Беговая дорожка: <b>${p.base_price + p.treadmill_addon} грн</b> (льготный: ${Math.round((p.base_price + p.treadmill_addon)*0.9)} грн)` : ''}
+                    <div class="muted" style="margin-top:8px; font-size: 13px;">
+                        Срок: ${p.days} дней • Студентам: <b>${studentPrice} грн</b>
+                        ${p.can_add_treadmill ? `<br><span style="color:var(--accent);">+ Беговая дорожка:</span> <b>+${p.treadmill_addon} грн</b>` : ''}
                     </div>
+                    <button type="button" onclick="switchTab('info', document.querySelectorAll('.nav-item')[2])" style="margin-top: 10px; padding: 8px 12px; font-size: 12px;">Подробнее</button>
                 `;
                 plansContainer.appendChild(card);
 
@@ -716,8 +915,6 @@
             btn.classList.add('active');
             if (tabId === 'admin') loadAdminDashboard();
         }
-
-        // ================= РАЗДЕВАЛКИ (МУЖСКАЯ / ЖЕНСКАЯ) =================
 
         function switchRoom(room, keepInspector = false) {
             activeRoom = room;
@@ -801,8 +998,8 @@
             if (occ) {
                 statusBadge.className = 'badge badge-red';
                 statusBadge.innerText = 'Занята';
-                infoBox.innerHTML = `Клиент: <b style="color:var(--text);">${occ.client_name}</b> • Вход: <b>${formatDateTime(occ.check_in)}</b>`;
-                actionsBox.innerHTML = `<button type="button" class="btn-red" style="padding:9px; font-size:13px;" onclick="confirmCheckout(${num})">🔓 Освободить кабинку №${num}</button>`;
+                infoBox.innerHTML = `Клиент: <b style="color:#fff;">${occ.client_name}</b> • Вход: <b>${formatDateTime(occ.check_in)}</b>`;
+                actionsBox.innerHTML = `<button type="button" class="btn-red" style="padding:10px; font-size:13px;" onclick="confirmCheckout(${num})">🔓 Освободить кабинку №${num}</button>`;
             } else {
                 statusBadge.className = 'badge badge-green';
                 statusBadge.innerText = 'Свободна';
@@ -812,7 +1009,7 @@
                 if (checkinInput) checkinInput.value = num;
 
                 if (scannedTargetId) {
-                    actionsBox.innerHTML = `<button type="button" class="btn-green" style="padding:9px; font-size:13px;" onclick="confirmCheckin(${num})">🔑 Выдать №${num} (${roomPrefix})</button>`;
+                    actionsBox.innerHTML = `<button type="button" class="btn-green" style="padding:10px; font-size:13px;" onclick="confirmCheckin(${num})">🔑 Выдать №${num} (${roomPrefix})</button>`;
                 } else {
                     actionsBox.innerHTML = `<span class="muted" style="font-size:12px;">Выберите клиента справа, чтобы выдать этот ключ.</span>`;
                 }
@@ -832,8 +1029,6 @@
                 </div>
             `).join('');
         }
-
-        // ================= КАРТОЧКА КЛИЕНТА И ДЕЙСТВИЯ =================
 
         function resetDangerButtons() {
             confirmRevokeStep = false;
@@ -974,110 +1169,3 @@
                 plan_id: planId,
                 months: months,
                 visits_override: visitsOverride,
-                paid_amount: paidAmount,
-                add_treadmill: addTm,
-                is_student: isStud
-            });
-            notify(res.message, res.status !== 'ok');
-            if (res.status === 'ok') {
-                processScannedCode(scannedTargetId);
-                loadAdminDashboard();
-            }
-        }
-
-        async function handleRevokeClick() {
-            if (!scannedTargetId) return;
-            const btn = document.getElementById('btn-revoke-plan');
-            if (!confirmRevokeStep) {
-                confirmRevokeStep = true;
-                btn.innerText = '⚠️ Точно снять?';
-                setTimeout(() => {
-                    if (confirmRevokeStep) resetDangerButtons();
-                }, 4000);
-                return;
-            }
-            resetDangerButtons();
-            const res = await apiPost('/api/admin/revoke_plan', { target_tg_id: scannedTargetId });
-            notify(res.message, res.status !== 'ok');
-            if (res.status === 'ok') {
-                processScannedCode(scannedTargetId);
-                loadAdminDashboard();
-            }
-        }
-
-        async function handleDeleteClick() {
-            if (!scannedTargetId) return;
-            const btn = document.getElementById('btn-delete-client');
-            if (!confirmDeleteStep) {
-                confirmDeleteStep = true;
-                btn.innerText = '⚠️ Точно удалить?';
-                setTimeout(() => {
-                    if (confirmDeleteStep) resetDangerButtons();
-                }, 4000);
-                return;
-            }
-            resetDangerButtons();
-            const res = await apiPost('/api/admin/delete_client', { target_tg_id: scannedTargetId });
-            notify(res.message, res.status !== 'ok');
-            if (res.status === 'ok') {
-                document.getElementById('scanned-client-card').style.display = 'none';
-                scannedTargetId = null;
-                loadAdminDashboard();
-            }
-        }
-
-        async function loadAdminDashboard() {
-            const res = await apiPost('/api/admin/dashboard');
-            if (res.status !== 'ok') return;
-
-            totalLockersCount = res.total_lockers || 18;
-            activeVisitsByRoom = { male: {}, female: {} };
-            (res.active_visits || []).forEach(v => {
-                const r = v.room === 'female' ? 'female' : 'male';
-                activeVisitsByRoom[r][v.locker_num] = v;
-            });
-
-            const maleBusy = Object.keys(activeVisitsByRoom.male || {}).length;
-            const femaleBusy = Object.keys(activeVisitsByRoom.female || {}).length;
-            const stats = res.stats || {};
-            document.getElementById('stat-now-in-gym').innerText = stats.currently_in_gym ?? (maleBusy + femaleBusy);
-            document.getElementById('stat-rooms-split').innerText = `👨 ${maleBusy} • 👩 ${femaleBusy}`;
-            document.getElementById('stat-total-visits').innerText = stats.total_visits ?? 0;
-
-            renderLockerRoom();
-
-            const cList = document.getElementById('admin-clients-list');
-            if (!res.clients || !res.clients.length) {
-                cList.innerHTML = '<span class="muted">Пока нет клиентов</span>';
-            } else {
-                cList.innerHTML = res.clients.map(c => {
-                    const vInfo = !c.plan_name ? 'Нет абонемента' : (c.visits_left === -1 ? 'Безлимит' : `${c.visits_left} пос.`);
-                    const gIcon = c.gender === 'female' ? '👩' : '👨';
-                    return `
-                        <div class="client-row" onclick="processScannedCode('${c.tg_id}')">
-                            <div>
-                                <div style="font-weight:600; color:var(--text);">${gIcon} ${c.full_name || 'Без имени'} <span class="muted">(${c.tg_id})</span></div>
-                                <div class="muted" style="font-size:12px;">${c.plan_name || 'Без тарифа'}</div>
-                            </div>
-                            <span class="badge ${c.plan_name ? 'badge-blue' : 'badge-red'}">${vInfo}</span>
-                        </div>
-                    `;
-                }).join('');
-            }
-        }
-
-        async function sendBroadcast() {
-            const txt = document.getElementById('broadcast-text').value.trim();
-            if (!txt) {
-                notify('Введите текст рассылки', true);
-                return;
-            }
-            const res = await apiPost('/api/admin/broadcast', { text: txt });
-            notify(res.message, res.status !== 'ok');
-            if (res.status === 'ok') document.getElementById('broadcast-text').value = '';
-        }
-
-        initApp();
-    </script>
-</body>
-</html>
