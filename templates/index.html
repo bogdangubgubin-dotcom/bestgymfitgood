@@ -17,6 +17,7 @@
             --accent: #3e99e8;
             --green: #4dcd5e;
             --red: #e53935;
+            --pink: #ec407a;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         body { background: var(--bg); color: var(--text); padding: 14px 14px 85px 14px; }
@@ -29,10 +30,12 @@
         .badge-green { background: rgba(77, 205, 94, 0.2); color: var(--green); }
         .badge-red { background: rgba(229, 57, 53, 0.2); color: var(--red); }
         .badge-blue { background: rgba(62, 153, 232, 0.2); color: var(--accent); }
+        .badge-pink { background: rgba(236, 64, 122, 0.2); color: #f48fb1; }
         button { width: 100%; padding: 12px; border: none; border-radius: 12px; background: var(--accent); color: #fff; font-weight: 600; font-size: 15px; cursor: pointer; margin-top: 8px; }
         button:active { opacity: 0.85; }
         button.btn-green { background: #2e7d32; }
         button.btn-red { background: var(--red); }
+        button.btn-warn { background: #d84315; }
         button.btn-sec { background: var(--elevated); color: var(--text); }
         input, select, textarea { width: 100%; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--elevated); color: var(--text); font-size: 14px; margin-top: 6px; outline: none; }
         input:focus, textarea:focus, select:focus { border-color: var(--accent); }
@@ -47,13 +50,46 @@
         .client-row:hover { border-color: var(--accent); }
         .row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 
-        /* СХЕМА РАЗДЕВАЛКИ (ПО МАКЕТУ: 2 РЯДА ШКАФЧИКОВ И ПРОХОД ПОСЕРЕДИНЕ) */
+        /* ПЕРЕКЛЮЧАТЕЛЬ КОМНАТ (МУЖСКАЯ / ЖЕНСКАЯ) */
+        .room-switcher {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        .room-tab {
+            padding: 10px 8px;
+            border-radius: 11px;
+            background: var(--elevated);
+            border: 1.5px solid var(--border);
+            color: var(--muted);
+            font-size: 13px;
+            font-weight: 700;
+            text-align: center;
+            cursor: pointer;
+            margin: 0;
+        }
+        .room-tab.active-male {
+            border-color: var(--accent);
+            background: rgba(62, 153, 232, 0.18);
+            color: #fff;
+        }
+        .room-tab.active-female {
+            border-color: var(--pink);
+            background: rgba(236, 64, 122, 0.2);
+            color: #fff;
+        }
+
+        /* СХЕМА РАЗДЕВАЛКИ */
         .locker-room-box {
             background: #101923;
             border: 2px solid #2b3c4e;
             border-radius: 14px;
             padding: 10px;
             margin-top: 8px;
+        }
+        .locker-room-box.female-mode {
+            border-color: #6d2c48;
         }
         .locker-row {
             display: grid;
@@ -190,19 +226,21 @@
 
     <!-- ВКЛАДКА 4: ПАНЕЛЬ АДМИНИСТРАТОРА -->
     <div id="tab-admin" class="tab-page">
-        <!-- ИНТЕРАКТИВНАЯ КАРТА РАЗДЕВАЛКИ -->
+        <!-- ИНТЕРАКТИВНАЯ КАРТА РАЗДЕВАЛОК (МУЖСКАЯ И ЖЕНСКАЯ) -->
         <div class="card">
             <div class="row-between">
-                <h2 style="margin:0;">🚪 Раздевалка</h2>
+                <h2 style="margin:0;">🚪 Раздевалки</h2>
                 <span id="locker-counter-badge" class="badge badge-blue">0 / 18 занято</span>
             </div>
-            <div class="muted" style="margin-top:4px; font-size:12px;">
-                Нажмите на кабинку: 🟢 свободна (выбрать для входа) • 🔴 занята (освободить / история).
+
+            <div class="room-switcher">
+                <button type="button" id="btn-room-male" class="room-tab active-male" onclick="switchRoom('male')">👨 Мужская (<span id="cnt-male">0</span>/18)</button>
+                <button type="button" id="btn-room-female" class="room-tab" onclick="switchRoom('female')">👩 Женская (<span id="cnt-female">0</span>/18)</button>
             </div>
 
-            <div class="locker-room-box">
+            <div id="locker-room-container" class="locker-room-box">
                 <div id="locker-row-top" class="locker-row"></div>
-                <div class="locker-aisle">Проход</div>
+                <div id="locker-aisle-label" class="locker-aisle">Мужская • Проход</div>
                 <div id="locker-row-bottom" class="locker-row"></div>
             </div>
 
@@ -222,9 +260,9 @@
             </div>
         </div>
 
-        <!-- ВХОД КЛИЕНТА -->
+        <!-- ВХОД И УПРАВЛЕНИЕ КЛИЕНТОМ -->
         <div class="card">
-            <h2>📷 Вход и абонементы</h2>
+            <h2>📷 Клиент и абонемент</h2>
             <button type="button" onclick="openTgScanner()">📷 Сканировать QR-код клиента</button>
             <input type="text" id="manual-qr-input" placeholder="Или введите ID, @username, имя или QR-код...">
             <button type="button" class="btn-sec" onclick="manualLookup()" style="padding:9px; font-size:13px;">🔍 Найти клиента</button>
@@ -236,12 +274,23 @@
                 </div>
                 <div id="sc-details" class="muted" style="margin:6px 0; line-height:1.4;"></div>
 
+                <!-- РАСПРЕДЕЛЕНИЕ ПО РАЗДЕВАЛКЕ (М / Ж) -->
+                <div style="margin-top:8px; padding-top:8px; border-top:1px solid var(--border);">
+                    <label class="muted">Раздевалка клиента:</label>
+                    <div class="room-switcher" style="margin-top:5px;">
+                        <button type="button" id="sc-gender-male" class="room-tab" style="padding:8px; font-size:12px;" onclick="setClientGender('male')">👨 Мужская</button>
+                        <button type="button" id="sc-gender-female" class="room-tab" style="padding:8px; font-size:12px;" onclick="setClientGender('female')">👩 Женская</button>
+                    </div>
+                </div>
+
+                <!-- ВЫДАЧА КЛЮЧА -->
                 <div id="sc-checkin-box" style="margin-top:8px; padding-top:8px; border-top:1px solid var(--border);">
-                    <label class="muted">Номер кабинки (или нажмите на свободную выше):</label>
+                    <label id="checkin-room-hint" class="muted">Кабинка в мужской раздевалке:</label>
                     <input type="number" id="checkin-locker-num" placeholder="1 – 18" min="1" max="18">
                     <button type="button" class="btn-green" onclick="confirmCheckin()">✅ Отметить вход и выдать ключ</button>
                 </div>
 
+                <!-- ОФОРМЛЕНИЕ / ПРОДЛЕНИЕ АБОНЕМЕНТА -->
                 <details open style="margin-top:10px;">
                     <summary style="cursor:pointer; color:var(--accent); font-size:13px; font-weight:600;">💳 Оформить / Продлить абонемент</summary>
                     <div style="margin-top:8px;">
@@ -255,6 +304,12 @@
                         <button type="button" onclick="assignPlanToClient()" style="margin-top:8px;">💾 Активировать абонемент</button>
                     </div>
                 </details>
+
+                <!-- АННУЛИРОВАНИЕ И УДАЛЕНИЕ КЛИЕНТА -->
+                <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border); display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                    <button type="button" id="btn-revoke-plan" class="btn-warn" style="margin:0; padding:9px 6px; font-size:12px;" onclick="handleRevokeClick()">🚫 Аннулировать абонемент</button>
+                    <button type="button" id="btn-delete-client" class="btn-red" style="margin:0; padding:9px 6px; font-size:12px;" onclick="handleDeleteClick()">🗑 Удалить клиента</button>
+                </div>
             </div>
         </div>
 
@@ -294,10 +349,15 @@
         let currentClient = null;
         let allPlans = [];
         let scannedTargetId = null;
-        let activeVisitsMap = {};
+        let scannedTargetGender = 'male';
+        let activeRoom = 'male'; // 'male' или 'female'
+        let activeVisitsByRoom = { male: {}, female: {} };
         let totalLockersCount = 18;
         let selectedLockerNum = null;
         let toastTimer = null;
+
+        let confirmRevokeStep = false;
+        let confirmDeleteStep = false;
 
         function notify(msg, isError = false) {
             const box = document.getElementById('toast-box');
@@ -373,7 +433,8 @@
 
             if (currentClient.active_visit) {
                 const b = document.getElementById('active-locker-badge');
-                b.innerText = `🔑 Кабинка №${currentClient.active_visit.locker_num}`;
+                const rShort = currentClient.active_visit.room === 'female' ? '👩 Жен.' : '👨 Муж.';
+                b.innerText = `${rShort} • №${currentClient.active_visit.locker_num}`;
                 b.style.display = 'inline-block';
             }
 
@@ -436,7 +497,36 @@
             if (tabId === 'admin') loadAdminDashboard();
         }
 
-        // ================= РАЗДЕВАЛКА И ЛОГИКА АДМИНА =================
+        // ================= РАЗДЕВАЛКИ (МУЖСКАЯ / ЖЕНСКАЯ) =================
+
+        function switchRoom(room, keepInspector = false) {
+            activeRoom = room;
+            const btnM = document.getElementById('btn-room-male');
+            const btnF = document.getElementById('btn-room-female');
+            const box = document.getElementById('locker-room-container');
+            const aisle = document.getElementById('locker-aisle-label');
+            const hint = document.getElementById('checkin-room-hint');
+
+            if (room === 'female') {
+                btnM.className = 'room-tab';
+                btnF.className = 'room-tab active-female';
+                box.className = 'locker-room-box female-mode';
+                aisle.innerText = '👩 Женская • Проход';
+                if (hint) hint.innerText = 'Кабинка в 👩 женской раздевалке:';
+            } else {
+                btnM.className = 'room-tab active-male';
+                btnF.className = 'room-tab';
+                box.className = 'locker-room-box';
+                aisle.innerText = '👨 Мужская • Проход';
+                if (hint) hint.innerText = 'Кабинка в 👨 мужской раздевалке:';
+            }
+
+            if (!keepInspector) {
+                selectedLockerNum = null;
+                document.getElementById('locker-inspector').style.display = 'none';
+            }
+            renderLockerRoom();
+        }
 
         function renderLockerRoom() {
             const topRow = document.getElementById('locker-row-top');
@@ -444,12 +534,13 @@
             topRow.innerHTML = '';
             bottomRow.innerHTML = '';
 
+            const roomMap = activeVisitsByRoom[activeRoom] || {};
             const half = Math.ceil(totalLockersCount / 2);
             topRow.style.gridTemplateColumns = `repeat(${half}, 1fr)`;
             bottomRow.style.gridTemplateColumns = `repeat(${totalLockersCount - half}, 1fr)`;
 
             for (let i = 1; i <= totalLockersCount; i++) {
-                const occ = activeVisitsMap[i];
+                const occ = roomMap[i];
                 const cell = document.createElement('div');
                 cell.className = 'locker-cell' + (occ ? ' occupied' : '') + (selectedLockerNum === i ? ' selected' : '');
                 const shortName = occ ? (occ.client_name.split(' ')[0] || 'Занято') : 'своб.';
@@ -463,8 +554,13 @@
                 else bottomRow.appendChild(cell);
             }
 
-            const busyCount = Object.keys(activeVisitsMap).length;
-            document.getElementById('locker-counter-badge').innerText = `${busyCount} / ${totalLockersCount} занято`;
+            const maleBusy = Object.keys(activeVisitsByRoom.male || {}).length;
+            const femaleBusy = Object.keys(activeVisitsByRoom.female || {}).length;
+            document.getElementById('cnt-male').innerText = maleBusy;
+            document.getElementById('cnt-female').innerText = femaleBusy;
+
+            const currentBusy = activeRoom === 'female' ? femaleBusy : maleBusy;
+            document.getElementById('locker-counter-badge').innerText = `${currentBusy} / ${totalLockersCount} занято`;
         }
 
         async function inspectLocker(num) {
@@ -473,9 +569,11 @@
 
             const box = document.getElementById('locker-inspector');
             box.style.display = 'block';
-            document.getElementById('li-title').innerText = `Кабинка №${num}`;
+            const roomPrefix = activeRoom === 'female' ? '👩 Женская' : '👨 Мужская';
+            document.getElementById('li-title').innerText = `${roomPrefix} • Кабинка №${num}`;
 
-            const occ = activeVisitsMap[num];
+            const roomMap = activeVisitsByRoom[activeRoom] || {};
+            const occ = roomMap[num];
             const statusBadge = document.getElementById('li-status');
             const infoBox = document.getElementById('li-current-info');
             const actionsBox = document.getElementById('li-actions');
@@ -490,21 +588,19 @@
                 statusBadge.innerText = 'Свободна';
                 infoBox.innerHTML = 'Шкафчик свободен и готов к выдаче.';
 
-                // Если сейчас открыта карточка клиента — подставляем номер в поле входа
                 const checkinInput = document.getElementById('checkin-locker-num');
                 if (checkinInput) checkinInput.value = num;
 
                 if (scannedTargetId) {
-                    actionsBox.innerHTML = `<button type="button" class="btn-green" style="padding:9px; font-size:13px;" onclick="confirmCheckin(${num})">🔑 Выдать №${num} выбранному клиенту</button>`;
+                    actionsBox.innerHTML = `<button type="button" class="btn-green" style="padding:9px; font-size:13px;" onclick="confirmCheckin(${num})">🔑 Выдать №${num} (${roomPrefix})</button>`;
                 } else {
-                    actionsBox.innerHTML = `<span class="muted" style="font-size:12px;">Выберите или отсканируйте клиента ниже, чтобы выдать этот ключ.</span>`;
+                    actionsBox.innerHTML = `<span class="muted" style="font-size:12px;">Выберите клиента ниже, чтобы выдать этот ключ.</span>`;
                 }
             }
 
-            // Загружаем историю этой кабинки
             const histList = document.getElementById('li-history-list');
             histList.innerHTML = 'Загрузка истории...';
-            const res = await apiPost('/api/admin/locker_history', { locker_num: num });
+            const res = await apiPost('/api/admin/locker_history', { room: activeRoom, locker_num: num });
             if (res.status !== 'ok' || !res.history.length) {
                 histList.innerHTML = 'История этой кабинки пока пуста.';
                 return;
@@ -515,6 +611,40 @@
                     <span>${formatDateTime(h.check_in)} → ${h.status === 'active' ? '<b style="color:var(--green);">в зале</b>' : formatDateTime(h.check_out)}</span>
                 </div>
             `).join('');
+        }
+
+        // ================= КАРТОЧКА КЛИЕНТА И ДЕЙСТВИЯ =================
+
+        function resetDangerButtons() {
+            confirmRevokeStep = false;
+            confirmDeleteStep = false;
+            const bRev = document.getElementById('btn-revoke-plan');
+            const bDel = document.getElementById('btn-delete-client');
+            if (bRev) bRev.innerText = '🚫 Аннулировать абонемент';
+            if (bDel) bDel.innerText = '🗑 Удалить клиента';
+        }
+
+        function updateClientGenderButtons(gender) {
+            scannedTargetGender = gender;
+            const bm = document.getElementById('sc-gender-male');
+            const bf = document.getElementById('sc-gender-female');
+            bm.className = 'room-tab' + (gender === 'male' ? ' active-male' : '');
+            bf.className = 'room-tab' + (gender === 'female' ? ' active-female' : '');
+        }
+
+        async function setClientGender(gender) {
+            if (!scannedTargetId) return;
+            const res = await apiPost('/api/admin/set_gender', {
+                target_tg_id: scannedTargetId,
+                gender: gender
+            });
+            notify(res.message, res.status !== 'ok');
+            if (res.status === 'ok') {
+                updateClientGenderButtons(gender);
+                // Автоматически переключаем схему раздевалки на выбранную для клиента
+                switchRoom(gender, false);
+                loadAdminDashboard();
+            }
         }
 
         function openTgScanner() {
@@ -546,6 +676,12 @@
             }
             const t = res.target;
             scannedTargetId = t.tg_id;
+            resetDangerButtons();
+
+            const clientGender = t.gender === 'female' ? 'female' : 'male';
+            updateClientGenderButtons(clientGender);
+            // Авто-переключение раздевалки под пол клиента
+            switchRoom(clientGender, true);
 
             document.getElementById('scanned-client-card').style.display = 'block';
             document.getElementById('sc-name').innerText = `${t.full_name || 'Клиент'} (ID: ${t.tg_id})`;
@@ -560,18 +696,18 @@
             }
 
             const vLeft = t.visits_left === -1 ? 'Безлимит' : `${t.visits_left} пос.`;
+            const activeRoomLabel = t.active_visit ? (t.active_visit.room === 'female' ? '👩 Женская' : '👨 Мужская') : '';
             document.getElementById('sc-details').innerHTML = `
                 Тариф: <b>${t.plan_name || 'Не оформлен'}</b><br>
                 Остаток: <b>${vLeft}</b> • До: <b>${formatDate(t.expires_at)}</b>
-                ${t.active_visit ? `<br><span style="color:var(--green);">Сейчас в зале (Кабинка №${t.active_visit.locker_num})</span>` : ''}
+                ${t.active_visit ? `<br><span style="color:var(--green);">Сейчас в зале: ${activeRoomLabel}, Кабинка №${t.active_visit.locker_num}</span>` : ''}
             `;
             document.getElementById('assign-student').checked = Boolean(t.is_student);
 
-            // Если в инспекторе сейчас выбрана свободная кабинка — обновим кнопку выдачи
-            if (selectedLockerNum && !activeVisitsMap[selectedLockerNum]) {
+            if (selectedLockerNum && !(activeVisitsByRoom[activeRoom] || {})[selectedLockerNum]) {
                 inspectLocker(selectedLockerNum);
             }
-            notify(`Карточка открыта: ${t.full_name || t.tg_id}`);
+            notify(`Выбран клиент: ${t.full_name || t.tg_id}`);
         }
 
         async function confirmCheckin(lockerOverride = null) {
@@ -582,6 +718,7 @@
             }
             const res = await apiPost('/api/admin/checkin', {
                 target_tg_id: scannedTargetId,
+                room: activeRoom,
                 locker_num: lockerNum
             });
             notify(res.message, res.status !== 'ok');
@@ -596,7 +733,7 @@
 
         async function confirmCheckout(lockerNum) {
             if (!lockerNum) return;
-            const res = await apiPost('/api/admin/checkout', { locker_num: lockerNum });
+            const res = await apiPost('/api/admin/checkout', { room: activeRoom, locker_num: lockerNum });
             notify(res.message, res.status !== 'ok');
             if (res.status === 'ok') {
                 await loadAdminDashboard();
@@ -623,14 +760,56 @@
             }
         }
 
+        async function handleRevokeClick() {
+            if (!scannedTargetId) return;
+            const btn = document.getElementById('btn-revoke-plan');
+            if (!confirmRevokeStep) {
+                confirmRevokeStep = true;
+                btn.innerText = '⚠️ Точно аннулировать?';
+                setTimeout(() => {
+                    if (confirmRevokeStep) resetDangerButtons();
+                }, 4000);
+                return;
+            }
+            resetDangerButtons();
+            const res = await apiPost('/api/admin/revoke_plan', { target_tg_id: scannedTargetId });
+            notify(res.message, res.status !== 'ok');
+            if (res.status === 'ok') {
+                processScannedCode(scannedTargetId);
+                loadAdminDashboard();
+            }
+        }
+
+        async function handleDeleteClick() {
+            if (!scannedTargetId) return;
+            const btn = document.getElementById('btn-delete-client');
+            if (!confirmDeleteStep) {
+                confirmDeleteStep = true;
+                btn.innerText = '⚠️ Точно удалить навсегда?';
+                setTimeout(() => {
+                    if (confirmDeleteStep) resetDangerButtons();
+                }, 4000);
+                return;
+            }
+            resetDangerButtons();
+            const res = await apiPost('/api/admin/delete_client', { target_tg_id: scannedTargetId });
+            notify(res.message, res.status !== 'ok');
+            if (res.status === 'ok') {
+                document.getElementById('scanned-client-card').style.display = 'none';
+                scannedTargetId = null;
+                loadAdminDashboard();
+            }
+        }
+
         async function loadAdminDashboard() {
             const res = await apiPost('/api/admin/dashboard');
             if (res.status !== 'ok') return;
 
             totalLockersCount = res.total_lockers || 18;
-            activeVisitsMap = {};
+            activeVisitsByRoom = { male: {}, female: {} };
             (res.active_visits || []).forEach(v => {
-                activeVisitsMap[v.locker_num] = v;
+                const r = v.room === 'female' ? 'female' : 'male';
+                activeVisitsByRoom[r][v.locker_num] = v;
             });
             renderLockerRoom();
 
@@ -640,10 +819,11 @@
             } else {
                 cList.innerHTML = res.clients.map(c => {
                     const vInfo = !c.plan_name ? 'Нет абонемента' : (c.visits_left === -1 ? 'Безлимит' : `${c.visits_left} пос.`);
+                    const gIcon = c.gender === 'female' ? '👩' : '👨';
                     return `
                         <div class="client-row" onclick="processScannedCode('${c.tg_id}')">
                             <div>
-                                <div style="font-weight:600; color:var(--text);">${c.full_name || 'Без имени'} <span class="muted">(${c.tg_id})</span></div>
+                                <div style="font-weight:600; color:var(--text);">${gIcon} ${c.full_name || 'Без имени'} <span class="muted">(${c.tg_id})</span></div>
                                 <div class="muted" style="font-size:12px;">${c.plan_name || 'Без тарифа'}</div>
                             </div>
                             <span class="badge ${c.plan_name ? 'badge-blue' : 'badge-red'}">${vInfo}</span>
