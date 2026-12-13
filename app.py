@@ -70,6 +70,7 @@ PLANS = {
 
 _pg_pool = None
 
+
 class PooledConnWrapper:
     def __init__(self, conn, pg_pool):
         self._conn = conn
@@ -97,6 +98,7 @@ class PooledConnWrapper:
             except Exception:
                 pass
 
+
 def _clean_pg_url(raw_url):
     url = raw_url.replace("postgres://", "postgresql://", 1)
     parsed = urllib.parse.urlparse(url)
@@ -107,12 +109,14 @@ def _clean_pg_url(raw_url):
     new_query = urllib.parse.urlencode(qs, doseq=True)
     return urllib.parse.urlunparse(parsed._replace(query=new_query))
 
+
 def _init_pg_pool():
     global _pg_pool
     if _pg_pool is None and DATABASE_URL:
         clean_url = _clean_pg_url(DATABASE_URL)
         _pg_pool = pool.ThreadedConnectionPool(1, 10, dsn=clean_url, connect_timeout=10)
     return _pg_pool
+
 
 def get_db():
     if DATABASE_URL:
@@ -134,6 +138,7 @@ def get_db():
         db_path = os.path.join(base_dir, "gym_database.db")
         conn = sqlite3.connect(db_path, timeout=10)
         return conn, 'sqlite'
+
 
 def init_db():
     conn, db_type = get_db()
@@ -229,7 +234,9 @@ def init_db():
     conn.commit()
     conn.close()
 
+
 init_db()
+
 
 def _trim_locker_history(cur, db_type, room, locker_num, keep_n=LOCKER_HISTORY_LIMIT):
     if db_type == 'postgres':
@@ -253,12 +260,17 @@ def _trim_locker_history(cur, db_type, room, locker_num, keep_n=LOCKER_HISTORY_L
               )
         """, (room, locker_num, room, locker_num, keep_n))
 
+
 def _increment_total_visits(cur, db_type):
     if db_type == 'postgres':
-        cur.execute("INSERT INTO gym_stats (id, total_visits) VALUES (1, 1) ON CONFLICT (id) DO UPDATE SET total_visits = gym_stats.total_visits + 1")
+        cur.execute(
+            "INSERT INTO gym_stats (id, total_visits) VALUES (1, 1) "
+            "ON CONFLICT (id) DO UPDATE SET total_visits = gym_stats.total_visits + 1"
+        )
     else:
         cur.execute("INSERT OR IGNORE INTO gym_stats (id, total_visits) VALUES (1, 0)")
         cur.execute("UPDATE gym_stats SET total_visits = total_visits + 1 WHERE id = 1")
+
 
 # ================= TELEGRAM API =================
 
@@ -275,6 +287,7 @@ def tg_api_call(method, payload):
         print(f"TG API {method} error:", e)
         return None
 
+
 def send_tg_message(chat_id, text, reply_markup=None):
     def _worker():
         payload = {
@@ -286,6 +299,7 @@ def send_tg_message(chat_id, text, reply_markup=None):
             payload['reply_markup'] = reply_markup
         tg_api_call('sendMessage', payload)
     threading.Thread(target=_worker, daemon=True).start()
+
 
 # ================= KEEP-ALIVE + АВТО-УВЕДОМЛЕНИЯ =================
 
@@ -331,14 +345,19 @@ def _background_maintenance():
         except Exception as e:
             print("Maintenance loop error:", e)
 
+
 _bg_started = False
+
+
 def _start_bg_once():
     global _bg_started
     if not _bg_started:
         _bg_started = True
         threading.Thread(target=_background_maintenance, daemon=True).start()
 
+
 _start_bg_once()
+
 
 # ================= ПРОВЕРКА ПОДПИСИ И QR =================
 
@@ -360,11 +379,13 @@ def verify_telegram_init_data(init_data_raw):
     except Exception:
         return None
 
+
 def make_qr_token(tg_id):
     ts_bucket = int(time.time() // 60)
     raw = f"{tg_id}:{ts_bucket}".encode('utf-8')
     sig = hmac.new(app.config['SECRET_KEY'].encode('utf-8'), raw, hashlib.sha256).hexdigest()[:12]
     return f"GYM:{tg_id}:{ts_bucket}:{sig}"
+
 
 def verify_qr_token(qr_text):
     raw_input = qr_text.strip()
@@ -379,9 +400,15 @@ def verify_qr_token(qr_text):
         conn, db_type = get_db()
         cur = conn.cursor()
         if db_type == 'postgres':
-            cur.execute("SELECT tg_id FROM clients WHERE LOWER(username) = %s OR LOWER(full_name) LIKE %s LIMIT 1", (clean_search, f"%{clean_search}%"))
+            cur.execute(
+                "SELECT tg_id FROM clients WHERE LOWER(username) = %s OR LOWER(full_name) LIKE %s LIMIT 1",
+                (clean_search, f"%{clean_search}%")
+            )
         else:
-            cur.execute("SELECT tg_id FROM clients WHERE LOWER(username) = ? OR LOWER(full_name) LIKE ? LIMIT 1", (clean_search, f"%{clean_search}%"))
+            cur.execute(
+                "SELECT tg_id FROM clients WHERE LOWER(username) = ? OR LOWER(full_name) LIKE ? LIMIT 1",
+                (clean_search, f"%{clean_search}%")
+            )
         row = cur.fetchone()
         conn.close()
         if row:
@@ -405,6 +432,7 @@ def verify_qr_token(qr_text):
     except Exception:
         return None, "Ошибка чтения QR-кода"
 
+
 def calculate_price(plan_id, months=1, add_treadmill=False, is_student=False):
     plan = PLANS.get(plan_id)
     if not plan:
@@ -416,8 +444,10 @@ def calculate_price(plan_id, months=1, add_treadmill=False, is_student=False):
         total = int(round(total * 0.90))
     return total
 
+
 def room_label(room):
     return "👩 Женская раздевалка" if room == 'female' else "👨 Мужская раздевалка"
+
 
 def _format_months_word(m):
     if m == 1:
@@ -425,6 +455,7 @@ def _format_months_word(m):
     if 2 <= m <= 4:
         return f"{m} месяца"
     return f"{m} месяцев"
+
 
 # ================= ВЕБХУК БОТА =================
 
@@ -484,6 +515,7 @@ def telegram_webhook():
 
     return jsonify({'ok': True})
 
+
 # ================= API ДЛЯ MINI APP =================
 
 def _get_or_create_client(tg_user):
@@ -493,9 +525,17 @@ def _get_or_create_client(tg_user):
     conn, db_type = get_db()
     cur = conn.cursor()
     if db_type == 'postgres':
-        cur.execute("SELECT tg_id, full_name, username, phone, role, gender, is_student, plan_id, plan_name, has_treadmill, visits_left, expires_at FROM clients WHERE tg_id = %s", (tg_id,))
+        cur.execute(
+            "SELECT tg_id, full_name, username, phone, role, gender, is_student, plan_id, plan_name, has_treadmill, visits_left, expires_at "
+            "FROM clients WHERE tg_id = %s",
+            (tg_id,)
+        )
     else:
-        cur.execute("SELECT tg_id, full_name, username, phone, role, gender, is_student, plan_id, plan_name, has_treadmill, visits_left, expires_at FROM clients WHERE tg_id = ?", (tg_id,))
+        cur.execute(
+            "SELECT tg_id, full_name, username, phone, role, gender, is_student, plan_id, plan_name, has_treadmill, visits_left, expires_at "
+            "FROM clients WHERE tg_id = ?",
+            (tg_id,)
+        )
     row = cur.fetchone()
 
     if not row:
@@ -528,9 +568,15 @@ def _get_or_create_client(tg_user):
         }
 
     if db_type == 'postgres':
-        cur.execute("SELECT id, room, locker_num, check_in FROM visits WHERE tg_id = %s AND status = 'active' ORDER BY id DESC LIMIT 1", (tg_id,))
+        cur.execute(
+            "SELECT id, room, locker_num, check_in FROM visits WHERE tg_id = %s AND status = 'active' ORDER BY id DESC LIMIT 1",
+            (tg_id,)
+        )
     else:
-        cur.execute("SELECT id, room, locker_num, check_in FROM visits WHERE tg_id = ? AND status = 'active' ORDER BY id DESC LIMIT 1", (tg_id,))
+        cur.execute(
+            "SELECT id, room, locker_num, check_in FROM visits WHERE tg_id = ? AND status = 'active' ORDER BY id DESC LIMIT 1",
+            (tg_id,)
+        )
     v_row = cur.fetchone()
     conn.close()
 
@@ -543,9 +589,11 @@ def _get_or_create_client(tg_user):
 
     return client_data
 
+
 @app.route('/')
 def index():
     return render_template('index.html')
+
 
 @app.route('/api/init', methods=['POST'])
 def api_init():
@@ -574,6 +622,7 @@ def api_init():
         }
     })
 
+
 @app.route('/api/refresh_qr', methods=['POST'])
 def api_refresh_qr():
     data = request.get_json(silent=True) or {}
@@ -583,6 +632,7 @@ def api_refresh_qr():
     if not tg_user:
         return jsonify({'status': 'error'}), 403
     return jsonify({'status': 'ok', 'qr_token': make_qr_token(str(tg_user['id']))})
+
 
 # --- АДМИН-МЕТОДЫ ---
 
@@ -594,6 +644,7 @@ def _check_admin(data):
         return None
     client = _get_or_create_client(tg_user)
     return client if client['role'] == 'admin' else None
+
 
 @app.route('/api/admin/scan', methods=['POST'])
 def api_admin_scan():
@@ -620,6 +671,7 @@ def api_admin_scan():
         'is_expired': is_expired
     })
 
+
 @app.route('/api/admin/set_gender', methods=['POST'])
 def api_admin_set_gender():
     data = request.get_json(silent=True) or {}
@@ -641,8 +693,8 @@ def api_admin_set_gender():
     conn.commit()
     conn.close()
 
-    label = "👩 Женская раздевалка" if gender == 'female' else "👨 Мужская раздевалка"
-    return jsonify({'status': 'ok', 'message': f'Назначена: {label}', 'gender': gender})
+    return jsonify({'status': 'ok', 'message': f'Назначена: {room_label(gender)}', 'gender': gender})
+
 
 @app.route('/api/admin/checkin', methods=['POST'])
 def api_admin_checkin():
@@ -690,11 +742,23 @@ def api_admin_checkin():
     notified_flag = 1 if new_visits == 1 else 0
 
     if db_type == 'postgres':
-        cur.execute("UPDATE clients SET visits_left = %s, gender = %s, notified_low = GREATEST(notified_low, %s) WHERE tg_id = %s", (new_visits, room, notified_flag, target_id))
-        cur.execute("INSERT INTO visits (tg_id, client_name, room, locker_num, check_in, status) VALUES (%s, %s, %s, %s, %s, 'active')", (target_id, cname or f"ID {target_id}", room, locker_num, now))
+        cur.execute(
+            "UPDATE clients SET visits_left = %s, gender = %s, notified_low = GREATEST(notified_low, %s) WHERE tg_id = %s",
+            (new_visits, room, notified_flag, target_id)
+        )
+        cur.execute(
+            "INSERT INTO visits (tg_id, client_name, room, locker_num, check_in, status) VALUES (%s, %s, %s, %s, %s, 'active')",
+            (target_id, cname or f"ID {target_id}", room, locker_num, now)
+        )
     else:
-        cur.execute("UPDATE clients SET visits_left = ?, gender = ?, notified_low = MAX(notified_low, ?) WHERE tg_id = ?", (new_visits, room, notified_flag, target_id))
-        cur.execute("INSERT INTO visits (tg_id, client_name, room, locker_num, check_in, status) VALUES (?, ?, ?, ?, ?, 'active')", (target_id, cname or f"ID {target_id}", room, locker_num, now))
+        cur.execute(
+            "UPDATE clients SET visits_left = ?, gender = ?, notified_low = MAX(notified_low, ?) WHERE tg_id = ?",
+            (new_visits, room, notified_flag, target_id)
+        )
+        cur.execute(
+            "INSERT INTO visits (tg_id, client_name, room, locker_num, check_in, status) VALUES (?, ?, ?, ?, ?, 'active')",
+            (target_id, cname or f"ID {target_id}", room, locker_num, now)
+        )
 
     _increment_total_visits(cur, db_type)
     _trim_locker_history(cur, db_type, room, locker_num, LOCKER_HISTORY_LIMIT)
@@ -715,6 +779,7 @@ def api_admin_checkin():
 
     return jsonify({'status': 'ok', 'message': f'{r_text}: выдан ключ №{locker_num}'})
 
+
 @app.route('/api/admin/checkout', methods=['POST'])
 def api_admin_checkout():
     data = request.get_json(silent=True) or {}
@@ -734,9 +799,15 @@ def api_admin_checkout():
     now = int(time.time())
 
     if db_type == 'postgres':
-        cur.execute("SELECT id, tg_id, client_name, check_in FROM visits WHERE room = %s AND locker_num = %s AND status = 'active' ORDER BY id DESC LIMIT 1", (room, locker_num))
+        cur.execute(
+            "SELECT id, tg_id, client_name, check_in FROM visits WHERE room = %s AND locker_num = %s AND status = 'active' ORDER BY id DESC LIMIT 1",
+            (room, locker_num)
+        )
     else:
-        cur.execute("SELECT id, tg_id, client_name, check_in FROM visits WHERE room = ? AND locker_num = ? AND status = 'active' ORDER BY id DESC LIMIT 1", (room, locker_num))
+        cur.execute(
+            "SELECT id, tg_id, client_name, check_in FROM visits WHERE room = ? AND locker_num = ? AND status = 'active' ORDER BY id DESC LIMIT 1",
+            (room, locker_num)
+        )
     v_row = cur.fetchone()
     if not v_row:
         conn.close()
@@ -761,6 +832,7 @@ def api_admin_checkout():
     )
 
     return jsonify({'status': 'ok', 'message': f'{r_text}: кабинка №{locker_num} освобождена ({client_name})'})
+
 
 @app.route('/api/admin/locker_history', methods=['POST'])
 def api_admin_locker_history():
@@ -803,6 +875,7 @@ def api_admin_locker_history():
         for r in rows
     ]
     return jsonify({'status': 'ok', 'room': room, 'locker_num': locker_num, 'history': history})
+
 
 @app.route('/api/admin/assign_plan', methods=['POST'])
 def api_admin_assign_plan():
@@ -887,6 +960,7 @@ def api_admin_assign_plan():
 
     return jsonify({'status': 'ok', 'message': f'Активировано ({months_str}, {final_price} грн)', 'price': final_price})
 
+
 @app.route('/api/admin/revoke_plan', methods=['POST'])
 def api_admin_revoke_plan():
     data = request.get_json(silent=True) or {}
@@ -925,6 +999,7 @@ def api_admin_revoke_plan():
 
     return jsonify({'status': 'ok', 'message': 'Абонемент клиента аннулирован'})
 
+
 @app.route('/api/admin/delete_client', methods=['POST'])
 def api_admin_delete_client():
     data = request.get_json(silent=True) or {}
@@ -951,6 +1026,7 @@ def api_admin_delete_client():
     conn.close()
 
     return jsonify({'status': 'ok', 'message': 'Клиент удалён из базы, кабинка освобождена'})
+
 
 @app.route('/api/admin/dashboard', methods=['POST'])
 def api_admin_dashboard():
@@ -994,6 +1070,7 @@ def api_admin_dashboard():
         'clients': clients
     })
 
+
 @app.route('/api/admin/broadcast', methods=['POST'])
 def api_admin_broadcast():
     data = request.get_json(silent=True) or {}
@@ -1014,6 +1091,7 @@ def api_admin_broadcast():
         send_tg_message(uid, f"📢 <b>Сообщение от зала:</b>\n\n{text}")
 
     return jsonify({'status': 'ok', 'message': f'Рассылка запущена для {len(ids)} клиентов'})
+
 
 if __name__ == '__main__':
     if BOT_TOKEN and RENDER_URL:
