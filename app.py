@@ -22,12 +22,10 @@ INITIAL_ADMIN_IDS = [
     x.strip() for x in os.environ.get('ADMIN_TG_IDS', '').split(',') if x.strip()
 ]
 
-# Настройки зала (можно менять через env-переменные в Render)
 GYM_ADDRESS = os.environ.get('GYM_ADDRESS', 'г. Харьков, пр-т Героев Харькова, 120 (2 этаж)')
 GYM_SCHEDULE = os.environ.get('GYM_SCHEDULE', 'Пн–Пт: 07:00 – 22:00\nСб–Вс: 09:00 – 20:00')
 TOTAL_LOCKERS = int(os.environ.get('TOTAL_LOCKERS', '60'))
 
-# Прайс-лист абонементов
 PLANS = {
     '10_visits': {
         'id': '10_visits',
@@ -50,7 +48,7 @@ PLANS = {
     'unlimited': {
         'id': 'unlimited',
         'name': 'Безлимит (Основной зал)',
-        'visits': -1,  # -1 = безлимит
+        'visits': -1,
         'days': 30,
         'base_price': 1000,
         'can_add_treadmill': True,
@@ -67,7 +65,7 @@ PLANS = {
     }
 }
 
-# ================= БАЗА ДАННЫХ (ВЗЯТО И АДАПТИРОВАНО ИЗ ВАШЕГО КОДА) =================
+# ================= БАЗА ДАННЫХ =================
 
 _pg_pool = None
 
@@ -204,7 +202,7 @@ def init_db():
 
 init_db()
 
-# ================= TELEGRAM API И УВЕДОМЛЕНИЯ =================
+# ================= TELEGRAM API =================
 
 def tg_api_call(method, payload):
     if not BOT_TOKEN:
@@ -231,7 +229,7 @@ def send_tg_message(chat_id, text, reply_markup=None):
         tg_api_call('sendMessage', payload)
     threading.Thread(target=_worker, daemon=True).start()
 
-# ================= KEEP-ALIVE ДЛЯ RENDER + АВТО-УВЕДОМЛЕНИЯ =================
+# ================= KEEP-ALIVE + АВТО-УВЕДОМЛЕНИЯ =================
 
 def _background_maintenance():
     tick = 0
@@ -241,10 +239,8 @@ def _background_maintenance():
         try:
             conn, db_type = get_db()
             cur = conn.cursor()
-            # 1. Пинг БД чтобы соединение не засыпало
             cur.execute("SELECT 1")
 
-            # 2. Каждые 5 минут проверяем истекающие абонементы (меньше 3 дней)
             if tick % 10 == 0:
                 now = int(time.time())
                 three_days = now + (3 * 86400)
@@ -286,7 +282,7 @@ def _start_bg_once():
 
 _start_bg_once()
 
-# ================= ПРОВЕРКА ПОДПИСИ TELEGRAM WEBAPP =================
+# ================= ПРОВЕРКА ПОДПИСИ И QR =================
 
 def verify_telegram_init_data(init_data_raw):
     if not init_data_raw or not BOT_TOKEN:
@@ -313,14 +309,37 @@ def make_qr_token(tg_id):
     return f"GYM:{tg_id}:{ts_bucket}:{sig}"
 
 def verify_qr_token(qr_text):
+    raw_input = qr_text.strip()
+    if not raw_input:
+        return None, "Введите код, ID или @username клиента"
+
+    # 1. Если админ ввёл обычный числовой ID вручную
+    if raw_input.isdigit():
+        return raw_input, None
+
+    # 2. Если админ ввёл @username или имя
+    if not raw_input.startswith('GYM:'):
+        clean_search = raw_input.lstrip('@').lower()
+        conn, db_type = get_db()
+        cur = conn.cursor()
+        if db_type == 'postgres':
+            cur.execute("SELECT tg_id FROM clients WHERE LOWER(username) = %s OR LOWER(full_name) LIKE %s LIMIT 1", (clean_search, f"%{clean_search}%"))
+        else:
+            cur.execute("SELECT tg_id FROM clients WHERE LOWER(username) = ? OR LOWER(full_name) LIKE ? LIMIT 1", (clean_search, f"%{clean_search}%"))
+        row = cur.fetchone()
+        conn.close()
+        if row:
+            return row[0], None
+        return None, "Клиент с таким ID или именем не найден в базе"
+
+    # 3. Если это динамический QR-токен GYM:id:ts:sig
     try:
-        parts = qr_text.strip().split(':')
-        if len(parts) != 4 or parts[0] != 'GYM':
+        parts = raw_input.split(':')
+        if len(parts) != 4:
             return None, "Неверный формат QR-кода"
         tg_id, ts_str, sig = parts[1], parts[2], parts[3]
         ts_bucket = int(ts_str)
         now_bucket = int(time.time() // 60)
-        # Допускаем разницу до 3 минут на случай медленного интернета
         if abs(now_bucket - ts_bucket) > 3:
             return None, "QR-код устарел. Попросите клиента обновить экран."
         raw = f"{tg_id}:{ts_bucket}".encode('utf-8')
@@ -342,7 +361,7 @@ def calculate_price(plan_id, add_treadmill=False, is_student=False):
         price = int(round(price * 0.90))
     return price
 
-# ================= ВЕБХУК ДЛЯ КОМАНД БОТА В ЧАТЕ =================
+# ================= ВЕБХУК БОТА =================
 
 @app.route('/webhook', methods=['POST'])
 def telegram_webhook():
@@ -358,7 +377,6 @@ def telegram_webhook():
     username = user.get('username', '')
     text = (msg.get('text') or '').strip()
 
-    # Регистрируем клиента при первом сообщении боту
     conn, db_type = get_db()
     cur = conn.cursor()
     role = 'admin' if tg_id in INITIAL_ADMIN_IDS else 'client'
@@ -444,7 +462,6 @@ def _get_or_create_client(tg_user):
             'visits_left': row[9] or 0, 'expires_at': row[10] or 0
         }
 
-    # Проверяем, находится ли клиент сейчас в зале (есть ли активный ключ)
     if db_type == 'postgres':
         cur.execute("SELECT id, locker_num, check_in FROM visits WHERE tg_id = %s AND status = 'active' ORDER BY id DESC LIMIT 1", (tg_id,))
     else:
@@ -470,7 +487,6 @@ def api_init():
     init_data = data.get('initData', '')
     tg_user = verify_telegram_init_data(init_data)
 
-    # Для локальной отладки в браузере, если открыто не из Telegram
     if not tg_user and not BOT_TOKEN:
         tg_user = {'id': data.get('dev_id', '1001'), 'first_name': 'Тест', 'last_name': 'Клиент', 'username': 'test_user'}
 
@@ -554,7 +570,6 @@ def api_admin_checkin():
     cur = conn.cursor()
     now = int(time.time())
 
-    # Проверяем, не занята ли уже эта кабинка
     if db_type == 'postgres':
         cur.execute("SELECT client_name FROM visits WHERE locker_num = %s AND status = 'active'", (locker_num,))
     else:
@@ -564,7 +579,6 @@ def api_admin_checkin():
         conn.close()
         return jsonify({'status': 'error', 'message': f'Кабинка №{locker_num} уже занята ({busy[0]})!'}), 400
 
-    # Проверяем клиента и списываем 1 посещение (если не безлимит)
     if db_type == 'postgres':
         cur.execute("SELECT full_name, plan_name, visits_left, expires_at FROM clients WHERE tg_id = %s", (target_id,))
     else:
@@ -584,10 +598,10 @@ def api_admin_checkin():
 
     if db_type == 'postgres':
         cur.execute("UPDATE clients SET visits_left = %s, notified_low = GREATEST(notified_low, %s) WHERE tg_id = %s", (new_visits, notified_flag, target_id))
-        cur.execute("INSERT INTO visits (tg_id, client_name, locker_num, check_in, status) VALUES (%s, %s, %s, %s, 'active')", (target_id, cname, locker_num, now))
+        cur.execute("INSERT INTO visits (tg_id, client_name, locker_num, check_in, status) VALUES (%s, %s, %s, %s, 'active')", (target_id, cname or f"ID {target_id}", locker_num, now))
     else:
         cur.execute("UPDATE clients SET visits_left = ?, notified_low = MAX(notified_low, ?) WHERE tg_id = ?", (new_visits, notified_flag, target_id))
-        cur.execute("INSERT INTO visits (tg_id, client_name, locker_num, check_in, status) VALUES (?, ?, ?, ?, 'active')", (target_id, cname, locker_num, now))
+        cur.execute("INSERT INTO visits (tg_id, client_name, locker_num, check_in, status) VALUES (?, ?, ?, ?, 'active')", (target_id, cname or f"ID {target_id}", locker_num, now))
 
     conn.commit()
     conn.close()
@@ -715,7 +729,7 @@ def api_admin_dashboard():
         {'id': r[0], 'tg_id': r[1], 'client_name': r[2], 'locker_num': r[3], 'check_in': r[4]}
         for r in cur.fetchall()
     ]
-    cur.execute("SELECT tg_id, full_name, username, plan_name, visits_left, expires_at, is_student FROM clients ORDER BY created_at DESC LIMIT 100")
+    cur.execute("SELECT tg_id, full_name, username, plan_name, visits_left, expires_at, is_student FROM clients ORDER BY created_at DESC LIMIT 50")
     clients = [
         {
             'tg_id': r[0], 'full_name': r[1], 'username': r[2],
