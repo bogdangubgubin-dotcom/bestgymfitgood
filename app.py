@@ -30,7 +30,7 @@ LOCKER_HISTORY_LIMIT = 5
 PLANS = {
     '10_visits': {
         'id': '10_visits',
-        'name': '10 посещений (Основной зал)',
+        'name': '10 посещений / мес (Основной зал)',
         'visits': 10,
         'days': 30,
         'base_price': 750,
@@ -39,7 +39,7 @@ PLANS = {
     },
     '15_visits': {
         'id': '15_visits',
-        'name': '15 посещений (Основной зал)',
+        'name': '15 посещений / мес (Основной зал)',
         'visits': 15,
         'days': 30,
         'base_price': 900,
@@ -48,7 +48,7 @@ PLANS = {
     },
     'unlimited': {
         'id': 'unlimited',
-        'name': 'Безлимит (Основной зал)',
+        'name': 'Безлимит / мес (Основной зал)',
         'visits': -1,
         'days': 30,
         'base_price': 1000,
@@ -57,7 +57,7 @@ PLANS = {
     },
     'treadmill_only': {
         'id': 'treadmill_only',
-        'name': 'Беговая дорожка (1 месяц)',
+        'name': 'Беговая дорожка (за 1 мес)',
         'visits': -1,
         'days': 30,
         'base_price': 300,
@@ -232,7 +232,6 @@ def init_db():
 init_db()
 
 def _trim_locker_history(cur, db_type, room, locker_num, keep_n=LOCKER_HISTORY_LIMIT):
-    """Оставляет в истории конкретной кабинки только последние keep_n записей."""
     if db_type == 'postgres':
         cur.execute("""
             DELETE FROM visits
@@ -406,19 +405,26 @@ def verify_qr_token(qr_text):
     except Exception:
         return None, "Ошибка чтения QR-кода"
 
-def calculate_price(plan_id, add_treadmill=False, is_student=False):
+def calculate_price(plan_id, months=1, add_treadmill=False, is_student=False):
     plan = PLANS.get(plan_id)
     if not plan:
         return 0
-    price = plan['base_price']
-    if add_treadmill and plan['can_add_treadmill']:
-        price += plan['treadmill_addon']
+    m = max(1, min(12, int(months or 1)))
+    monthly = plan['base_price'] + (plan['treadmill_addon'] if (add_treadmill and plan['can_add_treadmill']) else 0)
+    total = monthly * m
     if is_student:
-        price = int(round(price * 0.90))
-    return price
+        total = int(round(total * 0.90))
+    return total
 
 def room_label(room):
     return "👩 Женская раздевалка" if room == 'female' else "👨 Мужская раздевалка"
+
+def _format_months_word(m):
+    if m == 1:
+        return "1 месяц"
+    if 2 <= m <= 4:
+        return f"{m} месяца"
+    return f"{m} месяцев"
 
 # ================= ВЕБХУК БОТА =================
 
@@ -807,6 +813,7 @@ def api_admin_assign_plan():
 
     target_id = str(data.get('target_tg_id', '')).strip()
     plan_id = data.get('plan_id', '')
+    months = max(1, min(12, int(data.get('months', 1) or 1)))
     add_treadmill = bool(data.get('add_treadmill', False))
     is_student = bool(data.get('is_student', False))
 
@@ -814,14 +821,39 @@ def api_admin_assign_plan():
     if not target_id or not plan:
         return jsonify({'status': 'error', 'message': 'Некорректные данные тарифа'}), 400
 
-    final_price = calculate_price(plan_id, add_treadmill, is_student)
-    has_tm = 1 if (add_treadmill and plan['can_add_treadmill']) or plan_id == 'treadmill_only' else 0
-    full_plan_name = plan['name'] + (' + Беговая дорожка' if (add_treadmill and plan['can_add_treadmill']) else '')
-    if is_student:
-        full_plan_name += ' (Льготный -10%)'
+    calc_price = calculate_price(plan_id, months, add_treadmill, is_student)
+    raw_paid = data.get('paid_amount', None)
+    if raw_paid is not None and str(raw_paid).strip() != '':
+        try:
+            final_price = max(0, int(round(float(raw_paid))))
+        except Exception:
+            final_price = calc_price
+    else:
+        final_price = calc_price
 
-    expires_at = int((datetime.now() + timedelta(days=plan['days'])).timestamp())
-    visits_left = plan['visits']
+    has_tm = 1 if (add_treadmill and plan['can_add_treadmill']) or plan_id == 'treadmill_only' else 0
+    months_str = _format_months_word(months)
+
+    base_short = plan['name'].replace(' / мес', '').replace(' (за 1 мес)', '')
+    full_plan_name = f"{base_short} ({months_str})"
+    if add_treadmill and plan['can_add_treadmill']:
+        full_plan_name += ' + Дорожка'
+    if is_student:
+        full_plan_name += ' (-10%)'
+
+    total_days = plan['days'] * months
+    expires_at = int((datetime.now() + timedelta(days=total_days)).timestamp())
+
+    raw_visits = data.get('visits_override', None)
+    if raw_visits is not None and str(raw_visits).strip() != '':
+        try:
+            visits_left = int(raw_visits)
+            if visits_left < -1:
+                visits_left = -1
+        except Exception:
+            visits_left = -1 if plan['visits'] == -1 else (plan['visits'] * months)
+    else:
+        visits_left = -1 if plan['visits'] == -1 else (plan['visits'] * months)
 
     conn, db_type = get_db()
     cur = conn.cursor()
@@ -843,15 +875,17 @@ def api_admin_assign_plan():
     conn.close()
 
     exp_str = datetime.fromtimestamp(expires_at).strftime('%d.%m.%Y')
+    visits_msg = "Безлимит" if visits_left == -1 else f"{visits_left} пос."
     send_tg_message(
         target_id,
         f"🎉 <b>Вам активирован абонемент!</b>\n"
         f"📋 Тариф: <b>{full_plan_name}</b>\n"
-        f"💰 Сумма: <b>{final_price} грн</b>\n"
+        f"🎫 Посещений: <b>{visits_msg}</b>\n"
+        f"💰 Оплачено: <b>{final_price} грн</b>\n"
         f"📅 Действует до: <b>{exp_str}</b>"
     )
 
-    return jsonify({'status': 'ok', 'message': f'Абонемент оформлен ({final_price} грн)', 'price': final_price})
+    return jsonify({'status': 'ok', 'message': f'Активировано ({months_str}, {final_price} грн)', 'price': final_price})
 
 @app.route('/api/admin/revoke_plan', methods=['POST'])
 def api_admin_revoke_plan():
