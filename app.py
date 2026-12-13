@@ -25,6 +25,7 @@ INITIAL_ADMIN_IDS = [
 GYM_ADDRESS = os.environ.get('GYM_ADDRESS', 'г. Харьков, пр-т Героев Харькова, 120 (2 этаж)')
 GYM_SCHEDULE = os.environ.get('GYM_SCHEDULE', 'Пн–Пт: 07:00 – 22:00\nСб–Вс: 09:00 – 20:00')
 TOTAL_LOCKERS = int(os.environ.get('TOTAL_LOCKERS', '18'))
+LOCKER_HISTORY_LIMIT = 5
 
 PLANS = {
     '10_visits': {
@@ -168,7 +169,13 @@ def init_db():
                 status VARCHAR(32) DEFAULT 'active'
             );
         """)
-        # Мягкая миграция, если таблицы уже были созданы ранее
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS gym_stats (
+                id INT PRIMARY KEY,
+                total_visits INT DEFAULT 0
+            );
+        """)
+        cur.execute("INSERT INTO gym_stats (id, total_visits) VALUES (1, 0) ON CONFLICT (id) DO NOTHING;")
         cur.execute("ALTER TABLE clients ADD COLUMN IF NOT EXISTS gender VARCHAR(16) DEFAULT 'male';")
         cur.execute("ALTER TABLE visits ADD COLUMN IF NOT EXISTS room VARCHAR(16) DEFAULT 'male';")
         cur.execute("CREATE INDEX IF NOT EXISTS idx_visits_status_room ON visits (status, room, locker_num);")
@@ -203,6 +210,13 @@ def init_db():
                 status TEXT DEFAULT 'active'
             )
         """)
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS gym_stats (
+                id INTEGER PRIMARY KEY,
+                total_visits INTEGER DEFAULT 0
+            )
+        """)
+        cur.execute("INSERT OR IGNORE INTO gym_stats (id, total_visits) VALUES (1, 0)")
         try:
             cur.execute("ALTER TABLE clients ADD COLUMN gender TEXT DEFAULT 'male'")
         except Exception:
@@ -216,6 +230,36 @@ def init_db():
     conn.close()
 
 init_db()
+
+def _trim_locker_history(cur, db_type, room, locker_num, keep_n=LOCKER_HISTORY_LIMIT):
+    """Оставляет в истории конкретной кабинки только последние keep_n записей."""
+    if db_type == 'postgres':
+        cur.execute("""
+            DELETE FROM visits
+            WHERE room = %s AND locker_num = %s
+              AND id NOT IN (
+                  SELECT id FROM visits
+                  WHERE room = %s AND locker_num = %s
+                  ORDER BY id DESC LIMIT %s
+              )
+        """, (room, locker_num, room, locker_num, keep_n))
+    else:
+        cur.execute("""
+            DELETE FROM visits
+            WHERE room = ? AND locker_num = ?
+              AND id NOT IN (
+                  SELECT id FROM visits
+                  WHERE room = ? AND locker_num = ?
+                  ORDER BY id DESC LIMIT ?
+              )
+        """, (room, locker_num, room, locker_num, keep_n))
+
+def _increment_total_visits(cur, db_type):
+    if db_type == 'postgres':
+        cur.execute("INSERT INTO gym_stats (id, total_visits) VALUES (1, 1) ON CONFLICT (id) DO UPDATE SET total_visits = gym_stats.total_visits + 1")
+    else:
+        cur.execute("INSERT OR IGNORE INTO gym_stats (id, total_visits) VALUES (1, 0)")
+        cur.execute("UPDATE gym_stats SET total_visits = total_visits + 1 WHERE id = 1")
 
 # ================= TELEGRAM API =================
 
@@ -646,6 +690,9 @@ def api_admin_checkin():
         cur.execute("UPDATE clients SET visits_left = ?, gender = ?, notified_low = MAX(notified_low, ?) WHERE tg_id = ?", (new_visits, room, notified_flag, target_id))
         cur.execute("INSERT INTO visits (tg_id, client_name, room, locker_num, check_in, status) VALUES (?, ?, ?, ?, ?, 'active')", (target_id, cname or f"ID {target_id}", room, locker_num, now))
 
+    _increment_total_visits(cur, db_type)
+    _trim_locker_history(cur, db_type, room, locker_num, LOCKER_HISTORY_LIMIT)
+
     conn.commit()
     conn.close()
 
@@ -727,14 +774,14 @@ def api_admin_locker_history():
         cur.execute("""
             SELECT id, tg_id, client_name, check_in, check_out, status
             FROM visits WHERE room = %s AND locker_num = %s
-            ORDER BY id DESC LIMIT 10
-        """, (room, locker_num))
+            ORDER BY id DESC LIMIT %s
+        """, (room, locker_num, LOCKER_HISTORY_LIMIT))
     else:
         cur.execute("""
             SELECT id, tg_id, client_name, check_in, check_out, status
             FROM visits WHERE room = ? AND locker_num = ?
-            ORDER BY id DESC LIMIT 10
-        """, (room, locker_num))
+            ORDER BY id DESC LIMIT ?
+        """, (room, locker_num, LOCKER_HISTORY_LIMIT))
     rows = cur.fetchall()
     conn.close()
 
@@ -885,6 +932,14 @@ def api_admin_dashboard():
         {'id': r[0], 'tg_id': r[1], 'client_name': r[2], 'room': r[3] or 'male', 'locker_num': r[4], 'check_in': r[5]}
         for r in cur.fetchall()
     ]
+
+    cur.execute("SELECT total_visits FROM gym_stats WHERE id = 1")
+    st_row = cur.fetchone()
+    recorded_total = st_row[0] if st_row else 0
+    cur.execute("SELECT COUNT(*) FROM visits")
+    rows_count = cur.fetchone()[0] or 0
+    total_visits_count = max(recorded_total, rows_count)
+
     cur.execute("SELECT tg_id, full_name, username, gender, plan_name, visits_left, expires_at, is_student FROM clients ORDER BY created_at DESC LIMIT 100")
     clients = [
         {
@@ -898,6 +953,10 @@ def api_admin_dashboard():
         'status': 'ok',
         'total_lockers': TOTAL_LOCKERS,
         'active_visits': active_visits,
+        'stats': {
+            'currently_in_gym': len(active_visits),
+            'total_visits': total_visits_count
+        },
         'clients': clients
     })
 
