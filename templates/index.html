@@ -37,7 +37,7 @@
         button.btn-red { background: var(--red); }
         button.btn-warn { background: #d84315; }
         button.btn-sec { background: var(--elevated); color: var(--text); }
-        input, select, textarea { width: 100%; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--elevated); color: var(--text); font-size: 14px; margin-top: 6px; outline: none; }
+        input, select, textarea { width: 100%; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--elevated); color: var(--text); font-size: 14px; margin-top: 4px; outline: none; }
         input:focus, textarea:focus, select:focus { border-color: var(--accent); }
         .nav-bar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--card); border-top: 1px solid var(--border); display: flex; justify-content: space-around; padding: 8px 4px; z-index: 100; }
         .nav-item { background: transparent; border: none; color: var(--muted); font-size: 11px; display: flex; flex-direction: column; align-items: center; gap: 3px; width: auto; margin: 0; padding: 4px 8px; }
@@ -49,6 +49,7 @@
         .client-row { display: flex; justify-content: space-between; align-items: center; padding: 9px 10px; background: var(--elevated); border-radius: 10px; margin-top: 6px; cursor: pointer; border: 1px solid transparent; }
         .client-row:hover { border-color: var(--accent); }
         .row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 
         /* СТАТИСТИКА ЗАЛА */
         .stats-grid {
@@ -228,7 +229,7 @@
             <h2>💳 Абонементы зала</h2>
             <p class="muted" style="margin-bottom:10px;">
                 🎓 <b>Скидка 10%</b> на все залы для студентов и детей до 18 лет!<br>
-                🏃 В любой абонемент основного зала можно добавить беговую дорожку за <b>+100 грн</b>.
+                🏃 В любой абонемент основного зала можно добавить беговую дорожку за <b>+100 грн / мес</b>.
             </p>
             <div id="plans-list-container"></div>
         </div>
@@ -330,16 +331,42 @@
                     <button type="button" class="btn-green" onclick="confirmCheckin()">✅ Отметить вход и выдать ключ</button>
                 </div>
 
-                <details open style="margin-top:10px;">
-                    <summary style="cursor:pointer; color:var(--accent); font-size:13px; font-weight:600;">💳 Оформить / Продлить абонемент</summary>
+                <!-- ОФОРМЛЕНИЕ АБОНЕМЕНТА ПО ОПЛАТЕ -->
+                <details open style="margin-top:10px; padding-top:8px; border-top:1px solid var(--border);">
+                    <summary style="cursor:pointer; color:var(--accent); font-size:13px; font-weight:700;">💳 Выдать абонемент по оплате</summary>
                     <div style="margin-top:8px;">
-                        <select id="assign-plan-select"></select>
+                        <label class="muted" style="font-size:12px;">Тариф:</label>
+                        <select id="assign-plan-select" onchange="recalcPlanDefaults()"></select>
+
+                        <div class="grid-2">
+                            <div>
+                                <label class="muted" style="font-size:12px;">Оплачено месяцев:</label>
+                                <select id="assign-months" onchange="recalcPlanDefaults()">
+                                    <option value="1">1 мес (30 дн)</option>
+                                    <option value="2">2 мес (60 дн)</option>
+                                    <option value="3">3 мес (90 дн)</option>
+                                    <option value="6">6 мес (180 дн)</option>
+                                    <option value="12">12 мес (360 дн)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="muted" style="font-size:12px;">Посещений (-1 = безлимит):</label>
+                                <input type="number" id="assign-visits-override" value="10" min="-1">
+                            </div>
+                        </div>
+
                         <label style="display:flex; align-items:center; gap:8px; margin-top:8px; font-size:13px;">
-                            <input type="checkbox" id="assign-treadmill" style="width:auto; margin:0;"> + Беговая дорожка (+100 грн)
+                            <input type="checkbox" id="assign-treadmill" style="width:auto; margin:0;" onchange="recalcPlanDefaults()"> + Беговая дорожка (+100 грн / мес)
                         </label>
                         <label style="display:flex; align-items:center; gap:8px; margin-top:6px; font-size:13px;">
-                            <input type="checkbox" id="assign-student" style="width:auto; margin:0;"> Льгота: студент / до 18 лет (-10%)
+                            <input type="checkbox" id="assign-student" style="width:auto; margin:0;" onchange="recalcPlanDefaults()"> Льгота: студент / до 18 лет (-10%)
                         </label>
+
+                        <div style="margin-top:8px;">
+                            <label class="muted" style="font-size:12px;">Сумма оплаты (грн) — расчёт или вручную:</label>
+                            <input type="number" id="assign-paid-amount" min="0" placeholder="Сумма в грн">
+                        </div>
+
                         <button type="button" onclick="assignPlanToClient()" style="margin-top:8px;">💾 Активировать абонемент</button>
                     </div>
                 </details>
@@ -454,6 +481,29 @@
                    d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
         }
 
+        function recalcPlanDefaults() {
+            const planId = document.getElementById('assign-plan-select').value;
+            const months = parseInt(document.getElementById('assign-months').value || '1');
+            const addTm = document.getElementById('assign-treadmill').checked;
+            const isStud = document.getElementById('assign-student').checked;
+
+            const plan = allPlans.find(p => p.id === planId);
+            if (!plan) return;
+
+            let monthly = plan.base_price + ((addTm && plan.can_add_treadmill) ? plan.treadmill_addon : 0);
+            let totalPrice = monthly * months;
+            if (isStud) totalPrice = Math.round(totalPrice * 0.90);
+
+            document.getElementById('assign-paid-amount').value = totalPrice;
+
+            const visitsInput = document.getElementById('assign-visits-override');
+            if (plan.visits === -1) {
+                visitsInput.value = -1;
+            } else {
+                visitsInput.value = plan.visits * months;
+            }
+        }
+
         async function initApp() {
             const res = await apiPost('/api/init');
             if (res.status !== 'ok') {
@@ -517,6 +567,8 @@
                 opt.innerText = `${p.name} — ${p.base_price} грн`;
                 assignSelect.appendChild(opt);
             });
+
+            recalcPlanDefaults();
 
             document.getElementById('gym-address').innerText = res.gym_info.address;
             document.getElementById('gym-schedule').innerText = res.gym_info.schedule;
@@ -739,6 +791,7 @@
                 ${t.active_visit ? `<br><span style="color:var(--green);">Сейчас в зале: ${activeRoomLabel}, Кабинка №${t.active_visit.locker_num}</span>` : ''}
             `;
             document.getElementById('assign-student').checked = Boolean(t.is_student);
+            recalcPlanDefaults();
 
             if (selectedLockerNum && !(activeVisitsByRoom[activeRoom] || {})[selectedLockerNum]) {
                 inspectLocker(selectedLockerNum);
@@ -780,12 +833,18 @@
         async function assignPlanToClient() {
             if (!scannedTargetId) return;
             const planId = document.getElementById('assign-plan-select').value;
+            const months = parseInt(document.getElementById('assign-months').value || '1');
+            const visitsOverride = document.getElementById('assign-visits-override').value;
+            const paidAmount = document.getElementById('assign-paid-amount').value;
             const addTm = document.getElementById('assign-treadmill').checked;
             const isStud = document.getElementById('assign-student').checked;
 
             const res = await apiPost('/api/admin/assign_plan', {
                 target_tg_id: scannedTargetId,
                 plan_id: planId,
+                months: months,
+                visits_override: visitsOverride,
+                paid_amount: paidAmount,
                 add_treadmill: addTm,
                 is_student: isStud
             });
