@@ -43,12 +43,81 @@
         .tab-page { display: none; }
         .tab-page.active { display: block; }
         .plan-card { background: var(--elevated); border-radius: 12px; padding: 12px; margin-bottom: 8px; border: 1px solid var(--border); }
-        .locker-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--elevated); border: 1px solid var(--accent); padding: 7px 11px; border-radius: 10px; font-size: 13px; margin: 4px; cursor: pointer; }
         .client-row { display: flex; justify-content: space-between; align-items: center; padding: 9px 10px; background: var(--elevated); border-radius: 10px; margin-top: 6px; cursor: pointer; border: 1px solid transparent; }
         .client-row:hover { border-color: var(--accent); }
         .row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-        
-        /* Встроенное уведомление (вместо alert(), чтобы не ломать фокус в Telegram Desktop) */
+
+        /* СХЕМА РАЗДЕВАЛКИ (ПО МАКЕТУ: 2 РЯДА ШКАФЧИКОВ И ПРОХОД ПОСЕРЕДИНЕ) */
+        .locker-room-box {
+            background: #101923;
+            border: 2px solid #2b3c4e;
+            border-radius: 14px;
+            padding: 10px;
+            margin-top: 8px;
+        }
+        .locker-row {
+            display: grid;
+            grid-template-columns: repeat(9, 1fr);
+            gap: 5px;
+        }
+        .locker-aisle {
+            height: 34px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--muted);
+            font-size: 11px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            border-top: 1px dashed #243342;
+            border-bottom: 1px dashed #243342;
+            margin: 8px 0;
+        }
+        .locker-cell {
+            aspect-ratio: 1 / 1.15;
+            border-radius: 8px;
+            border: 1.5px solid #2e7d32;
+            background: rgba(77, 205, 94, 0.14);
+            color: #a5d6a7;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            padding: 2px;
+            text-align: center;
+            user-select: none;
+            transition: transform 0.1s ease;
+        }
+        .locker-cell:active { transform: scale(0.94); }
+        .locker-cell.occupied {
+            border-color: #e53935;
+            background: rgba(229, 57, 53, 0.22);
+            color: #ffcdd2;
+        }
+        .locker-cell.selected {
+            box-shadow: 0 0 0 2px var(--accent);
+        }
+        .locker-num { font-size: 12px; font-weight: 800; line-height: 1.1; }
+        .locker-owner { font-size: 8.5px; line-height: 1.1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; opacity: 0.9; }
+
+        .locker-inspector {
+            margin-top: 10px;
+            background: var(--elevated);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 12px;
+            display: none;
+        }
+        .hist-item {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+        }
+        .hist-item:last-child { border-bottom: none; }
+
         .toast-banner {
             position: fixed;
             top: 12px;
@@ -71,7 +140,7 @@
 
     <div id="toast-box" class="toast-banner"></div>
 
-    <!-- ВКЛАДКА 1: ПРОПУСК (QR-КОД И ТЕКУЩИЙ АБОНЕМЕНТ) -->
+    <!-- ВКЛАДКА 1: ПРОПУСК -->
     <div id="tab-pass" class="tab-page active">
         <div class="card" style="text-align:center;">
             <div class="row-between">
@@ -92,7 +161,7 @@
         </div>
     </div>
 
-    <!-- ВКЛАДКА 2: ВСЕ АБОНЕМЕНТЫ -->
+    <!-- ВКЛАДКА 2: ТАРИФЫ -->
     <div id="tab-plans" class="tab-page">
         <div class="card">
             <h2>💳 Абонементы зала</h2>
@@ -104,7 +173,7 @@
         </div>
     </div>
 
-    <!-- ВКЛАДКА 3: ИНФО О ЗАЛЕ -->
+    <!-- ВКЛАДКА 3: О ЗАЛЕ -->
     <div id="tab-info" class="tab-page">
         <div class="card">
             <h2>📍 Адрес и график работы</h2>
@@ -121,13 +190,45 @@
 
     <!-- ВКЛАДКА 4: ПАНЕЛЬ АДМИНИСТРАТОРА -->
     <div id="tab-admin" class="tab-page">
+        <!-- ИНТЕРАКТИВНАЯ КАРТА РАЗДЕВАЛКИ -->
         <div class="card">
-            <h2>📷 Вход клиента (Сканер QR)</h2>
+            <div class="row-between">
+                <h2 style="margin:0;">🚪 Раздевалка</h2>
+                <span id="locker-counter-badge" class="badge badge-blue">0 / 18 занято</span>
+            </div>
+            <div class="muted" style="margin-top:4px; font-size:12px;">
+                Нажмите на кабинку: 🟢 свободна (выбрать для входа) • 🔴 занята (освободить / история).
+            </div>
+
+            <div class="locker-room-box">
+                <div id="locker-row-top" class="locker-row"></div>
+                <div class="locker-aisle">Проход</div>
+                <div id="locker-row-bottom" class="locker-row"></div>
+            </div>
+
+            <!-- КАРТОЧКА ВЫБРАННОЙ КАБИНКИ + ИСТОРИЯ -->
+            <div id="locker-inspector" class="locker-inspector">
+                <div class="row-between">
+                    <b id="li-title" style="font-size:15px;">Кабинка №1</b>
+                    <span id="li-status" class="badge">Свободна</span>
+                </div>
+                <div id="li-current-info" class="muted" style="margin-top:6px;"></div>
+                <div id="li-actions" style="margin-top:6px;"></div>
+
+                <div style="margin-top:10px; padding-top:8px; border-top:1px solid var(--border);">
+                    <div class="muted" style="font-size:12px; font-weight:600; margin-bottom:4px;">🕒 История посещений кабинки:</div>
+                    <div id="li-history-list" class="muted" style="font-size:12px;">Загрузка...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ВХОД КЛИЕНТА -->
+        <div class="card">
+            <h2>📷 Вход и абонементы</h2>
             <button type="button" onclick="openTgScanner()">📷 Сканировать QR-код клиента</button>
             <input type="text" id="manual-qr-input" placeholder="Или введите ID, @username, имя или QR-код...">
             <button type="button" class="btn-sec" onclick="manualLookup()" style="padding:9px; font-size:13px;">🔍 Найти клиента</button>
 
-            <!-- КАРТОЧКА НАЙДЕННОГО КЛИЕНТА -->
             <div id="scanned-client-card" style="display:none; margin-top:12px; background:var(--elevated); padding:12px; border-radius:12px; border:1px solid var(--accent);">
                 <div class="row-between">
                     <b id="sc-name" style="font-size:15px;">Имя</b>
@@ -135,14 +236,12 @@
                 </div>
                 <div id="sc-details" class="muted" style="margin:6px 0; line-height:1.4;"></div>
 
-                <!-- Блок выдачи ключа -->
                 <div id="sc-checkin-box" style="margin-top:8px; padding-top:8px; border-top:1px solid var(--border);">
-                    <label class="muted">Номер выдаваемой кабинки:</label>
-                    <input type="number" id="checkin-locker-num" placeholder="Например: 14" min="1">
+                    <label class="muted">Номер кабинки (или нажмите на свободную выше):</label>
+                    <input type="number" id="checkin-locker-num" placeholder="1 – 18" min="1" max="18">
                     <button type="button" class="btn-green" onclick="confirmCheckin()">✅ Отметить вход и выдать ключ</button>
                 </div>
 
-                <!-- Блок оформления/продления абонемента -->
                 <details open style="margin-top:10px;">
                     <summary style="cursor:pointer; color:var(--accent); font-size:13px; font-weight:600;">💳 Оформить / Продлить абонемент</summary>
                     <div style="margin-top:8px;">
@@ -159,21 +258,13 @@
             </div>
         </div>
 
-        <div class="card">
-            <h2>🔑 Выход клиента (Сдача ключа)</h2>
-            <p class="muted">Нажмите на занятую кабинку или введите номер вручную:</p>
-            <div id="active-lockers-list" style="margin:8px 0;"></div>
-            <div class="row-between">
-                <input type="number" id="checkout-locker-num" placeholder="№ кабинки" style="margin:0;">
-                <button type="button" class="btn-red" onclick="confirmCheckout()" style="margin:0; width:auto; padding:11px 16px;">Освободить</button>
-            </div>
-        </div>
-
+        <!-- СПИСОК КЛИЕНТОВ -->
         <div class="card">
             <h3>👥 Клиенты в базе (нажмите для выбора)</h3>
             <div id="admin-clients-list" class="muted">Загрузка списка...</div>
         </div>
 
+        <!-- РАССЫЛКА -->
         <div class="card">
             <h3>📢 Рассылка уведомлений всем клиентам</h3>
             <textarea id="broadcast-text" rows="2" placeholder="Например: Завтра зал работает с 10:00..."></textarea>
@@ -203,6 +294,9 @@
         let currentClient = null;
         let allPlans = [];
         let scannedTargetId = null;
+        let activeVisitsMap = {};
+        let totalLockersCount = 18;
+        let selectedLockerNum = null;
         let toastTimer = null;
 
         function notify(msg, isError = false) {
@@ -255,6 +349,13 @@
             return new Date(ts * 1000).toLocaleDateString('ru-RU');
         }
 
+        function formatDateTime(ts) {
+            if (!ts) return 'сейчас в зале';
+            const d = new Date(ts * 1000);
+            return d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }) + ' ' +
+                   d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+        }
+
         async function initApp() {
             const res = await apiPost('/api/init');
             if (res.status !== 'ok') {
@@ -264,6 +365,7 @@
 
             currentClient = res.client;
             allPlans = res.plans || [];
+            totalLockersCount = res.gym_info.total_lockers || 18;
 
             document.getElementById('client-name').innerText = currentClient.full_name || ('ID: ' + currentClient.tg_id);
             renderQR(res.qr_token);
@@ -334,7 +436,86 @@
             if (tabId === 'admin') loadAdminDashboard();
         }
 
-        // ================= ЛОГИКА АДМИНА =================
+        // ================= РАЗДЕВАЛКА И ЛОГИКА АДМИНА =================
+
+        function renderLockerRoom() {
+            const topRow = document.getElementById('locker-row-top');
+            const bottomRow = document.getElementById('locker-row-bottom');
+            topRow.innerHTML = '';
+            bottomRow.innerHTML = '';
+
+            const half = Math.ceil(totalLockersCount / 2);
+            topRow.style.gridTemplateColumns = `repeat(${half}, 1fr)`;
+            bottomRow.style.gridTemplateColumns = `repeat(${totalLockersCount - half}, 1fr)`;
+
+            for (let i = 1; i <= totalLockersCount; i++) {
+                const occ = activeVisitsMap[i];
+                const cell = document.createElement('div');
+                cell.className = 'locker-cell' + (occ ? ' occupied' : '') + (selectedLockerNum === i ? ' selected' : '');
+                const shortName = occ ? (occ.client_name.split(' ')[0] || 'Занято') : 'своб.';
+                cell.innerHTML = `
+                    <span class="locker-num">${i}</span>
+                    <span class="locker-owner">${shortName}</span>
+                `;
+                cell.onclick = () => inspectLocker(i);
+
+                if (i <= half) topRow.appendChild(cell);
+                else bottomRow.appendChild(cell);
+            }
+
+            const busyCount = Object.keys(activeVisitsMap).length;
+            document.getElementById('locker-counter-badge').innerText = `${busyCount} / ${totalLockersCount} занято`;
+        }
+
+        async function inspectLocker(num) {
+            selectedLockerNum = num;
+            renderLockerRoom();
+
+            const box = document.getElementById('locker-inspector');
+            box.style.display = 'block';
+            document.getElementById('li-title').innerText = `Кабинка №${num}`;
+
+            const occ = activeVisitsMap[num];
+            const statusBadge = document.getElementById('li-status');
+            const infoBox = document.getElementById('li-current-info');
+            const actionsBox = document.getElementById('li-actions');
+
+            if (occ) {
+                statusBadge.className = 'badge badge-red';
+                statusBadge.innerText = 'Занята';
+                infoBox.innerHTML = `Клиент: <b style="color:var(--text);">${occ.client_name}</b> • Вход: <b>${formatDateTime(occ.check_in)}</b>`;
+                actionsBox.innerHTML = `<button type="button" class="btn-red" style="padding:9px; font-size:13px;" onclick="confirmCheckout(${num})">🔓 Освободить кабинку №${num}</button>`;
+            } else {
+                statusBadge.className = 'badge badge-green';
+                statusBadge.innerText = 'Свободна';
+                infoBox.innerHTML = 'Шкафчик свободен и готов к выдаче.';
+
+                // Если сейчас открыта карточка клиента — подставляем номер в поле входа
+                const checkinInput = document.getElementById('checkin-locker-num');
+                if (checkinInput) checkinInput.value = num;
+
+                if (scannedTargetId) {
+                    actionsBox.innerHTML = `<button type="button" class="btn-green" style="padding:9px; font-size:13px;" onclick="confirmCheckin(${num})">🔑 Выдать №${num} выбранному клиенту</button>`;
+                } else {
+                    actionsBox.innerHTML = `<span class="muted" style="font-size:12px;">Выберите или отсканируйте клиента ниже, чтобы выдать этот ключ.</span>`;
+                }
+            }
+
+            // Загружаем историю этой кабинки
+            const histList = document.getElementById('li-history-list');
+            histList.innerHTML = 'Загрузка истории...';
+            const res = await apiPost('/api/admin/locker_history', { locker_num: num });
+            if (res.status !== 'ok' || !res.history.length) {
+                histList.innerHTML = 'История этой кабинки пока пуста.';
+                return;
+            }
+            histList.innerHTML = res.history.map(h => `
+                <div class="hist-item">
+                    <span><b>${h.client_name}</b></span>
+                    <span>${formatDateTime(h.check_in)} → ${h.status === 'active' ? '<b style="color:var(--green);">в зале</b>' : formatDateTime(h.check_out)}</span>
+                </div>
+            `).join('');
+        }
 
         function openTgScanner() {
             if (tg && tg.showScanQrPopup) {
@@ -385,13 +566,18 @@
                 ${t.active_visit ? `<br><span style="color:var(--green);">Сейчас в зале (Кабинка №${t.active_visit.locker_num})</span>` : ''}
             `;
             document.getElementById('assign-student').checked = Boolean(t.is_student);
+
+            // Если в инспекторе сейчас выбрана свободная кабинка — обновим кнопку выдачи
+            if (selectedLockerNum && !activeVisitsMap[selectedLockerNum]) {
+                inspectLocker(selectedLockerNum);
+            }
             notify(`Карточка открыта: ${t.full_name || t.tg_id}`);
         }
 
-        async function confirmCheckin() {
-            const lockerNum = parseInt(document.getElementById('checkin-locker-num').value);
+        async function confirmCheckin(lockerOverride = null) {
+            const lockerNum = lockerOverride || parseInt(document.getElementById('checkin-locker-num').value);
             if (!scannedTargetId || !lockerNum) {
-                notify('Введите номер кабинки!', true);
+                notify('Выберите клиента и номер кабинки!', true);
                 return;
             }
             const res = await apiPost('/api/admin/checkin', {
@@ -402,21 +588,19 @@
             if (res.status === 'ok') {
                 document.getElementById('checkin-locker-num').value = '';
                 document.getElementById('scanned-client-card').style.display = 'none';
-                loadAdminDashboard();
+                scannedTargetId = null;
+                await loadAdminDashboard();
+                inspectLocker(lockerNum);
             }
         }
 
-        async function confirmCheckout(lockerOverride = null) {
-            const lockerNum = lockerOverride || parseInt(document.getElementById('checkout-locker-num').value);
-            if (!lockerNum) {
-                notify('Укажите номер кабинки!', true);
-                return;
-            }
+        async function confirmCheckout(lockerNum) {
+            if (!lockerNum) return;
             const res = await apiPost('/api/admin/checkout', { locker_num: lockerNum });
             notify(res.message, res.status !== 'ok');
             if (res.status === 'ok') {
-                document.getElementById('checkout-locker-num').value = '';
-                loadAdminDashboard();
+                await loadAdminDashboard();
+                inspectLocker(lockerNum);
             }
         }
 
@@ -443,16 +627,12 @@
             const res = await apiPost('/api/admin/dashboard');
             if (res.status !== 'ok') return;
 
-            const box = document.getElementById('active-lockers-list');
-            if (!res.active_visits.length) {
-                box.innerHTML = '<span class="muted">Сейчас в зале никого нет (все кабинки свободны).</span>';
-            } else {
-                box.innerHTML = res.active_visits.map(v => `
-                    <div class="locker-chip" onclick="confirmCheckout(${v.locker_num})">
-                        🔑 <b>№${v.locker_num}</b> — ${v.client_name} ✕
-                    </div>
-                `).join('');
-            }
+            totalLockersCount = res.total_lockers || 18;
+            activeVisitsMap = {};
+            (res.active_visits || []).forEach(v => {
+                activeVisitsMap[v.locker_num] = v;
+            });
+            renderLockerRoom();
 
             const cList = document.getElementById('admin-clients-list');
             if (!res.clients || !res.clients.length) {
