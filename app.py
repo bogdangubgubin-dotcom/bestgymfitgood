@@ -24,7 +24,6 @@ INITIAL_ADMIN_IDS = [
 
 GYM_ADDRESS = os.environ.get('GYM_ADDRESS', 'г. Харьков, пр-т Героев Харькова, 120 (2 этаж)')
 GYM_SCHEDULE = os.environ.get('GYM_SCHEDULE', 'Пн–Пт: 07:00 – 22:00\nСб–Вс: 09:00 – 20:00')
-# По макету раздевалки: 9 сверху + 9 снизу = 18 кабинок
 TOTAL_LOCKERS = int(os.environ.get('TOTAL_LOCKERS', '18'))
 
 PLANS = {
@@ -146,6 +145,7 @@ def init_db():
                 username VARCHAR(255) DEFAULT '',
                 phone VARCHAR(64) DEFAULT '',
                 role VARCHAR(32) DEFAULT 'client',
+                gender VARCHAR(16) DEFAULT 'male',
                 is_student INT DEFAULT 0,
                 plan_id VARCHAR(64) DEFAULT '',
                 plan_name VARCHAR(255) DEFAULT '',
@@ -161,13 +161,17 @@ def init_db():
                 id SERIAL PRIMARY KEY,
                 tg_id VARCHAR(64) NOT NULL,
                 client_name VARCHAR(255) DEFAULT '',
+                room VARCHAR(16) DEFAULT 'male',
                 locker_num INT NOT NULL,
                 check_in BIGINT NOT NULL,
                 check_out BIGINT DEFAULT 0,
                 status VARCHAR(32) DEFAULT 'active'
             );
         """)
-        cur.execute("CREATE INDEX IF NOT EXISTS idx_visits_status ON visits (status, locker_num);")
+        # Мягкая миграция, если таблицы уже были созданы ранее
+        cur.execute("ALTER TABLE clients ADD COLUMN IF NOT EXISTS gender VARCHAR(16) DEFAULT 'male';")
+        cur.execute("ALTER TABLE visits ADD COLUMN IF NOT EXISTS room VARCHAR(16) DEFAULT 'male';")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_visits_status_room ON visits (status, room, locker_num);")
     else:
         cur.execute("""
             CREATE TABLE IF NOT EXISTS clients (
@@ -176,6 +180,7 @@ def init_db():
                 username TEXT DEFAULT '',
                 phone TEXT DEFAULT '',
                 role TEXT DEFAULT 'client',
+                gender TEXT DEFAULT 'male',
                 is_student INTEGER DEFAULT 0,
                 plan_id TEXT DEFAULT '',
                 plan_name TEXT DEFAULT '',
@@ -191,13 +196,22 @@ def init_db():
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 tg_id TEXT NOT NULL,
                 client_name TEXT DEFAULT '',
+                room TEXT DEFAULT 'male',
                 locker_num INTEGER NOT NULL,
                 check_in INTEGER NOT NULL,
                 check_out INTEGER DEFAULT 0,
                 status TEXT DEFAULT 'active'
             )
         """)
-        cur.execute("CREATE INDEX IF NOT EXISTS idx_visits_status ON visits (status, locker_num)")
+        try:
+            cur.execute("ALTER TABLE clients ADD COLUMN gender TEXT DEFAULT 'male'")
+        except Exception:
+            pass
+        try:
+            cur.execute("ALTER TABLE visits ADD COLUMN room TEXT DEFAULT 'male'")
+        except Exception:
+            pass
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_visits_status_room ON visits (status, room, locker_num)")
     conn.commit()
     conn.close()
 
@@ -359,6 +373,9 @@ def calculate_price(plan_id, add_treadmill=False, is_student=False):
         price = int(round(price * 0.90))
     return price
 
+def room_label(room):
+    return "👩 Женская раздевалка" if room == 'female' else "👨 Мужская раздевалка"
+
 # ================= ВЕБХУК БОТА =================
 
 @app.route('/webhook', methods=['POST'])
@@ -381,16 +398,16 @@ def telegram_webhook():
     now = int(time.time())
     if db_type == 'postgres':
         cur.execute("""
-            INSERT INTO clients (tg_id, full_name, username, role, created_at)
-            VALUES (%s, %s, %s, %s, %s)
+            INSERT INTO clients (tg_id, full_name, username, role, gender, created_at)
+            VALUES (%s, %s, %s, %s, 'male', %s)
             ON CONFLICT (tg_id) DO UPDATE SET full_name = EXCLUDED.full_name, username = EXCLUDED.username
         """, (tg_id, full_name, username, role, now))
     else:
         cur.execute("SELECT tg_id FROM clients WHERE tg_id = ?", (tg_id,))
         if not cur.fetchone():
             cur.execute("""
-                INSERT INTO clients (tg_id, full_name, username, role, created_at)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO clients (tg_id, full_name, username, role, gender, created_at)
+                VALUES (?, ?, ?, ?, 'male', ?)
             """, (tg_id, full_name, username, role, now))
     conn.commit()
     conn.close()
@@ -426,9 +443,9 @@ def _get_or_create_client(tg_user):
     conn, db_type = get_db()
     cur = conn.cursor()
     if db_type == 'postgres':
-        cur.execute("SELECT tg_id, full_name, username, phone, role, is_student, plan_id, plan_name, has_treadmill, visits_left, expires_at FROM clients WHERE tg_id = %s", (tg_id,))
+        cur.execute("SELECT tg_id, full_name, username, phone, role, gender, is_student, plan_id, plan_name, has_treadmill, visits_left, expires_at FROM clients WHERE tg_id = %s", (tg_id,))
     else:
-        cur.execute("SELECT tg_id, full_name, username, phone, role, is_student, plan_id, plan_name, has_treadmill, visits_left, expires_at FROM clients WHERE tg_id = ?", (tg_id,))
+        cur.execute("SELECT tg_id, full_name, username, phone, role, gender, is_student, plan_id, plan_name, has_treadmill, visits_left, expires_at FROM clients WHERE tg_id = ?", (tg_id,))
     row = cur.fetchone()
 
     if not row:
@@ -436,18 +453,18 @@ def _get_or_create_client(tg_user):
         now = int(time.time())
         if db_type == 'postgres':
             cur.execute("""
-                INSERT INTO clients (tg_id, full_name, username, role, created_at)
-                VALUES (%s, %s, %s, %s, %s)
+                INSERT INTO clients (tg_id, full_name, username, role, gender, created_at)
+                VALUES (%s, %s, %s, %s, 'male', %s)
             """, (tg_id, full_name, username, role, now))
         else:
             cur.execute("""
-                INSERT INTO clients (tg_id, full_name, username, role, created_at)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO clients (tg_id, full_name, username, role, gender, created_at)
+                VALUES (?, ?, ?, ?, 'male', ?)
             """, (tg_id, full_name, username, role, now))
         conn.commit()
         client_data = {
             'tg_id': tg_id, 'full_name': full_name, 'username': username,
-            'phone': '', 'role': role, 'is_student': 0,
+            'phone': '', 'role': role, 'gender': 'male', 'is_student': 0,
             'plan_id': '', 'plan_name': '', 'has_treadmill': 0,
             'visits_left': 0, 'expires_at': 0
         }
@@ -455,22 +472,23 @@ def _get_or_create_client(tg_user):
         role = 'admin' if (row[4] == 'admin' or tg_id in INITIAL_ADMIN_IDS) else 'client'
         client_data = {
             'tg_id': row[0], 'full_name': row[1] or full_name, 'username': row[2] or username,
-            'phone': row[3] or '', 'role': role, 'is_student': row[5] or 0,
-            'plan_id': row[6] or '', 'plan_name': row[7] or '', 'has_treadmill': row[8] or 0,
-            'visits_left': row[9] or 0, 'expires_at': row[10] or 0
+            'phone': row[3] or '', 'role': role, 'gender': row[5] or 'male', 'is_student': row[6] or 0,
+            'plan_id': row[7] or '', 'plan_name': row[8] or '', 'has_treadmill': row[9] or 0,
+            'visits_left': row[10] or 0, 'expires_at': row[11] or 0
         }
 
     if db_type == 'postgres':
-        cur.execute("SELECT id, locker_num, check_in FROM visits WHERE tg_id = %s AND status = 'active' ORDER BY id DESC LIMIT 1", (tg_id,))
+        cur.execute("SELECT id, room, locker_num, check_in FROM visits WHERE tg_id = %s AND status = 'active' ORDER BY id DESC LIMIT 1", (tg_id,))
     else:
-        cur.execute("SELECT id, locker_num, check_in FROM visits WHERE tg_id = ? AND status = 'active' ORDER BY id DESC LIMIT 1", (tg_id,))
+        cur.execute("SELECT id, room, locker_num, check_in FROM visits WHERE tg_id = ? AND status = 'active' ORDER BY id DESC LIMIT 1", (tg_id,))
     v_row = cur.fetchone()
     conn.close()
 
     client_data['active_visit'] = {
         'visit_id': v_row[0],
-        'locker_num': v_row[1],
-        'check_in': v_row[2]
+        'room': v_row[1] or 'male',
+        'locker_num': v_row[2],
+        'check_in': v_row[3]
     } if v_row else None
 
     return client_data
@@ -552,6 +570,30 @@ def api_admin_scan():
         'is_expired': is_expired
     })
 
+@app.route('/api/admin/set_gender', methods=['POST'])
+def api_admin_set_gender():
+    data = request.get_json(silent=True) or {}
+    admin = _check_admin(data)
+    if not admin:
+        return jsonify({'status': 'error', 'message': 'Нет прав администратора'}), 403
+
+    target_id = str(data.get('target_tg_id', '')).strip()
+    gender = data.get('gender', 'male')
+    if gender not in ('male', 'female') or not target_id:
+        return jsonify({'status': 'error', 'message': 'Некорректные данные'}), 400
+
+    conn, db_type = get_db()
+    cur = conn.cursor()
+    if db_type == 'postgres':
+        cur.execute("UPDATE clients SET gender = %s WHERE tg_id = %s", (gender, target_id))
+    else:
+        cur.execute("UPDATE clients SET gender = ? WHERE tg_id = ?", (gender, target_id))
+    conn.commit()
+    conn.close()
+
+    label = "👩 Женская раздевалка" if gender == 'female' else "👨 Мужская раздевалка"
+    return jsonify({'status': 'ok', 'message': f'Назначена: {label}', 'gender': gender})
+
 @app.route('/api/admin/checkin', methods=['POST'])
 def api_admin_checkin():
     data = request.get_json(silent=True) or {}
@@ -560,6 +602,9 @@ def api_admin_checkin():
         return jsonify({'status': 'error', 'message': 'Нет прав администратора'}), 403
 
     target_id = str(data.get('target_tg_id', '')).strip()
+    room = data.get('room', 'male')
+    if room not in ('male', 'female'):
+        room = 'male'
     locker_num = int(data.get('locker_num', 0) or 0)
     if not target_id or locker_num <= 0 or locker_num > TOTAL_LOCKERS:
         return jsonify({'status': 'error', 'message': f'Укажите номер кабинки от 1 до {TOTAL_LOCKERS}'}), 400
@@ -569,13 +614,13 @@ def api_admin_checkin():
     now = int(time.time())
 
     if db_type == 'postgres':
-        cur.execute("SELECT client_name FROM visits WHERE locker_num = %s AND status = 'active'", (locker_num,))
+        cur.execute("SELECT client_name FROM visits WHERE room = %s AND locker_num = %s AND status = 'active'", (room, locker_num))
     else:
-        cur.execute("SELECT client_name FROM visits WHERE locker_num = ? AND status = 'active'", (locker_num,))
+        cur.execute("SELECT client_name FROM visits WHERE room = ? AND locker_num = ? AND status = 'active'", (room, locker_num))
     busy = cur.fetchone()
     if busy:
         conn.close()
-        return jsonify({'status': 'error', 'message': f'Кабинка №{locker_num} уже занята ({busy[0]})!'}), 400
+        return jsonify({'status': 'error', 'message': f'{room_label(room)}: кабинка №{locker_num} уже занята ({busy[0]})!'}), 400
 
     if db_type == 'postgres':
         cur.execute("SELECT full_name, plan_name, visits_left, expires_at FROM clients WHERE tg_id = %s", (target_id,))
@@ -595,25 +640,27 @@ def api_admin_checkin():
     notified_flag = 1 if new_visits == 1 else 0
 
     if db_type == 'postgres':
-        cur.execute("UPDATE clients SET visits_left = %s, notified_low = GREATEST(notified_low, %s) WHERE tg_id = %s", (new_visits, notified_flag, target_id))
-        cur.execute("INSERT INTO visits (tg_id, client_name, locker_num, check_in, status) VALUES (%s, %s, %s, %s, 'active')", (target_id, cname or f"ID {target_id}", locker_num, now))
+        cur.execute("UPDATE clients SET visits_left = %s, gender = %s, notified_low = GREATEST(notified_low, %s) WHERE tg_id = %s", (new_visits, room, notified_flag, target_id))
+        cur.execute("INSERT INTO visits (tg_id, client_name, room, locker_num, check_in, status) VALUES (%s, %s, %s, %s, %s, 'active')", (target_id, cname or f"ID {target_id}", room, locker_num, now))
     else:
-        cur.execute("UPDATE clients SET visits_left = ?, notified_low = MAX(notified_low, ?) WHERE tg_id = ?", (new_visits, notified_flag, target_id))
-        cur.execute("INSERT INTO visits (tg_id, client_name, locker_num, check_in, status) VALUES (?, ?, ?, ?, 'active')", (target_id, cname or f"ID {target_id}", locker_num, now))
+        cur.execute("UPDATE clients SET visits_left = ?, gender = ?, notified_low = MAX(notified_low, ?) WHERE tg_id = ?", (new_visits, room, notified_flag, target_id))
+        cur.execute("INSERT INTO visits (tg_id, client_name, room, locker_num, check_in, status) VALUES (?, ?, ?, ?, ?, 'active')", (target_id, cname or f"ID {target_id}", room, locker_num, now))
 
     conn.commit()
     conn.close()
 
+    r_text = room_label(room)
     rem_text = "Безлимит" if new_visits == -1 else f"{new_visits} пос."
     extra_warn = "\n⚠️ <b>Осталось последнее посещение!</b>" if new_visits == 1 else ""
     send_tg_message(
         target_id,
         f"✅ <b>Добро пожаловать в зал!</b>\n"
+        f"🚪 <b>{r_text}</b>\n"
         f"🔑 Ваша кабинка: <b>№{locker_num}</b>\n"
         f"🎫 Остаток по абонементу: <b>{rem_text}</b>{extra_warn}"
     )
 
-    return jsonify({'status': 'ok', 'message': f'Посещение отмечено! Выдан ключ №{locker_num}'})
+    return jsonify({'status': 'ok', 'message': f'{r_text}: выдан ключ №{locker_num}'})
 
 @app.route('/api/admin/checkout', methods=['POST'])
 def api_admin_checkout():
@@ -622,6 +669,9 @@ def api_admin_checkout():
     if not admin:
         return jsonify({'status': 'error', 'message': 'Нет прав администратора'}), 403
 
+    room = data.get('room', 'male')
+    if room not in ('male', 'female'):
+        room = 'male'
     locker_num = int(data.get('locker_num', 0) or 0)
     if locker_num <= 0:
         return jsonify({'status': 'error', 'message': 'Введите корректный номер кабинки'}), 400
@@ -631,13 +681,13 @@ def api_admin_checkout():
     now = int(time.time())
 
     if db_type == 'postgres':
-        cur.execute("SELECT id, tg_id, client_name, check_in FROM visits WHERE locker_num = %s AND status = 'active' ORDER BY id DESC LIMIT 1", (locker_num,))
+        cur.execute("SELECT id, tg_id, client_name, check_in FROM visits WHERE room = %s AND locker_num = %s AND status = 'active' ORDER BY id DESC LIMIT 1", (room, locker_num))
     else:
-        cur.execute("SELECT id, tg_id, client_name, check_in FROM visits WHERE locker_num = ? AND status = 'active' ORDER BY id DESC LIMIT 1", (locker_num,))
+        cur.execute("SELECT id, tg_id, client_name, check_in FROM visits WHERE room = ? AND locker_num = ? AND status = 'active' ORDER BY id DESC LIMIT 1", (room, locker_num))
     v_row = cur.fetchone()
     if not v_row:
         conn.close()
-        return jsonify({'status': 'error', 'message': f'Кабинка №{locker_num} сейчас свободна'}), 404
+        return jsonify({'status': 'error', 'message': f'{room_label(room)}: кабинка №{locker_num} уже свободна'}), 404
 
     visit_id, client_tg_id, client_name, check_in_ts = v_row[0], v_row[1], v_row[2], v_row[3]
     duration_min = max(1, int((now - check_in_ts) // 60))
@@ -649,14 +699,15 @@ def api_admin_checkout():
     conn.commit()
     conn.close()
 
+    r_text = room_label(room)
     send_tg_message(
         client_tg_id,
         f"👋 <b>Спасибо за тренировку!</b>\n"
-        f"Ключ от кабинки <b>№{locker_num}</b> сдан.\n"
+        f"Ключ от кабинки <b>№{locker_num}</b> ({r_text}) сдан.\n"
         f"⏱ Время в зале: <b>{duration_min} мин.</b> Ждём вас снова!"
     )
 
-    return jsonify({'status': 'ok', 'message': f'Кабинка №{locker_num} освобождена ({client_name} ушёл)'})
+    return jsonify({'status': 'ok', 'message': f'{r_text}: кабинка №{locker_num} освобождена ({client_name})'})
 
 @app.route('/api/admin/locker_history', methods=['POST'])
 def api_admin_locker_history():
@@ -665,21 +716,25 @@ def api_admin_locker_history():
     if not admin:
         return jsonify({'status': 'error'}), 403
 
+    room = data.get('room', 'male')
+    if room not in ('male', 'female'):
+        room = 'male'
     locker_num = int(data.get('locker_num', 0) or 0)
+
     conn, db_type = get_db()
     cur = conn.cursor()
     if db_type == 'postgres':
         cur.execute("""
             SELECT id, tg_id, client_name, check_in, check_out, status
-            FROM visits WHERE locker_num = %s
+            FROM visits WHERE room = %s AND locker_num = %s
             ORDER BY id DESC LIMIT 10
-        """, (locker_num,))
+        """, (room, locker_num))
     else:
         cur.execute("""
             SELECT id, tg_id, client_name, check_in, check_out, status
-            FROM visits WHERE locker_num = ?
+            FROM visits WHERE room = ? AND locker_num = ?
             ORDER BY id DESC LIMIT 10
-        """, (locker_num,))
+        """, (room, locker_num))
     rows = cur.fetchall()
     conn.close()
 
@@ -694,7 +749,7 @@ def api_admin_locker_history():
         }
         for r in rows
     ]
-    return jsonify({'status': 'ok', 'locker_num': locker_num, 'history': history})
+    return jsonify({'status': 'ok', 'room': room, 'locker_num': locker_num, 'history': history})
 
 @app.route('/api/admin/assign_plan', methods=['POST'])
 def api_admin_assign_plan():
@@ -751,6 +806,71 @@ def api_admin_assign_plan():
 
     return jsonify({'status': 'ok', 'message': f'Абонемент оформлен ({final_price} грн)', 'price': final_price})
 
+@app.route('/api/admin/revoke_plan', methods=['POST'])
+def api_admin_revoke_plan():
+    data = request.get_json(silent=True) or {}
+    admin = _check_admin(data)
+    if not admin:
+        return jsonify({'status': 'error', 'message': 'Нет прав администратора'}), 403
+
+    target_id = str(data.get('target_tg_id', '')).strip()
+    if not target_id:
+        return jsonify({'status': 'error', 'message': 'Клиент не выбран'}), 400
+
+    conn, db_type = get_db()
+    cur = conn.cursor()
+    if db_type == 'postgres':
+        cur.execute("""
+            UPDATE clients
+            SET plan_id = '', plan_name = '', has_treadmill = 0,
+                visits_left = 0, expires_at = 0, notified_low = 0
+            WHERE tg_id = %s
+        """, (target_id,))
+    else:
+        cur.execute("""
+            UPDATE clients
+            SET plan_id = '', plan_name = '', has_treadmill = 0,
+                visits_left = 0, expires_at = 0, notified_low = 0
+            WHERE tg_id = ?
+        """, (target_id,))
+    conn.commit()
+    conn.close()
+
+    send_tg_message(
+        target_id,
+        "⚠️ <b>Ваш абонемент был аннулирован администратором.</b>\n"
+        "По всем вопросам обратитесь на ресепшен."
+    )
+
+    return jsonify({'status': 'ok', 'message': 'Абонемент клиента аннулирован'})
+
+@app.route('/api/admin/delete_client', methods=['POST'])
+def api_admin_delete_client():
+    data = request.get_json(silent=True) or {}
+    admin = _check_admin(data)
+    if not admin:
+        return jsonify({'status': 'error', 'message': 'Нет прав администратора'}), 403
+
+    target_id = str(data.get('target_tg_id', '')).strip()
+    if not target_id:
+        return jsonify({'status': 'error', 'message': 'Клиент не выбран'}), 400
+    if target_id == admin['tg_id']:
+        return jsonify({'status': 'error', 'message': 'Нельзя удалить самого себя!'}), 400
+
+    conn, db_type = get_db()
+    cur = conn.cursor()
+    now = int(time.time())
+    if db_type == 'postgres':
+        cur.execute("UPDATE visits SET status = 'closed', check_out = %s WHERE tg_id = %s AND status = 'active'", (now, target_id))
+        cur.execute("DELETE FROM clients WHERE tg_id = %s", (target_id,))
+    else:
+        cur.execute("UPDATE visits SET status = 'closed', check_out = ? WHERE tg_id = ? AND status = 'active'", (now, target_id))
+        cur.execute("DELETE FROM clients WHERE tg_id = ?", (target_id,))
+    conn.commit()
+    conn.close()
+
+    return jsonify({'status': 'ok', 'message': 'Клиент удалён из базы, кабинка освобождена'})
+
 @app.route('/api/admin/dashboard', methods=['POST'])
 def api_admin_dashboard():
     data = request.get_json(silent=True) or {}
@@ -760,16 +880,16 @@ def api_admin_dashboard():
 
     conn, db_type = get_db()
     cur = conn.cursor()
-    cur.execute("SELECT id, tg_id, client_name, locker_num, check_in FROM visits WHERE status = 'active' ORDER BY locker_num ASC")
+    cur.execute("SELECT id, tg_id, client_name, room, locker_num, check_in FROM visits WHERE status = 'active' ORDER BY locker_num ASC")
     active_visits = [
-        {'id': r[0], 'tg_id': r[1], 'client_name': r[2], 'locker_num': r[3], 'check_in': r[4]}
+        {'id': r[0], 'tg_id': r[1], 'client_name': r[2], 'room': r[3] or 'male', 'locker_num': r[4], 'check_in': r[5]}
         for r in cur.fetchall()
     ]
-    cur.execute("SELECT tg_id, full_name, username, plan_name, visits_left, expires_at, is_student FROM clients ORDER BY created_at DESC LIMIT 50")
+    cur.execute("SELECT tg_id, full_name, username, gender, plan_name, visits_left, expires_at, is_student FROM clients ORDER BY created_at DESC LIMIT 100")
     clients = [
         {
-            'tg_id': r[0], 'full_name': r[1], 'username': r[2],
-            'plan_name': r[3], 'visits_left': r[4], 'expires_at': r[5], 'is_student': r[6]
+            'tg_id': r[0], 'full_name': r[1], 'username': r[2], 'gender': r[3] or 'male',
+            'plan_name': r[4], 'visits_left': r[5], 'expires_at': r[6], 'is_student': r[7]
         }
         for r in cur.fetchall()
     ]
