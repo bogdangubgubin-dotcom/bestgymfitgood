@@ -27,11 +27,11 @@
             --gold-bg: rgba(243, 156, 18, 0.12);
         }
 
-        * { 
-            box-sizing: border-box; 
-            margin: 0; 
-            padding: 0; 
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; 
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
             -webkit-tap-highlight-color: transparent;
         }
 
@@ -51,7 +51,6 @@
             margin: 0 auto;
         }
 
-        /* ХЕДЕР С БРЕНДИНГОМ */
         .app-header {
             display: flex;
             justify-content: space-between;
@@ -90,7 +89,6 @@
             box-shadow: 0 0 8px var(--accent);
         }
 
-        /* НАВИГАЦИЯ В СТИЛЕ TG MINI APP */
         .nav-bar {
             position: fixed;
             bottom: 0;
@@ -122,22 +120,21 @@
             border-radius: 12px;
             transition: all 0.2s ease;
         }
-        .nav-icon { 
-            font-size: 20px; 
+        .nav-icon {
+            font-size: 20px;
             margin-bottom: 2px;
             transition: transform 0.2s ease;
         }
-        .nav-item.active { 
-            color: #fff; 
-            font-weight: 700; 
-            background: rgba(229, 57, 53, 0.12); 
+        .nav-item.active {
+            color: #fff;
+            font-weight: 700;
+            background: rgba(229, 57, 53, 0.12);
             border: 1px solid rgba(229, 57, 53, 0.25);
         }
         .nav-item.active .nav-icon {
             transform: scale(1.1);
         }
 
-        /* КАРТОЧКИ */
         .card {
             background: var(--card);
             border: 1px solid var(--border);
@@ -158,13 +155,13 @@
             background: linear-gradient(90deg, transparent, rgba(229, 57, 53, 0.3), transparent);
         }
 
-        h2 { 
-            font-size: 17px; 
-            margin-bottom: 12px; 
-            color: #fff; 
-            font-weight: 800; 
-            display: flex; 
-            align-items: center; 
+        h2 {
+            font-size: 17px;
+            margin-bottom: 12px;
+            color: #fff;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
             gap: 8px;
             text-transform: uppercase;
             letter-spacing: 0.3px;
@@ -180,47 +177,44 @@
         }
         h3 { font-size: 15px; margin-bottom: 10px; font-weight: 700; color: #fff; }
         .muted { color: var(--muted); font-size: 13px; line-height: 1.4; }
-        .section-note { 
-            font-size: 12px; 
-            color: var(--muted); 
-            margin-bottom: 14px; 
-            line-height: 1.45; 
-            background: rgba(255, 255, 255, 0.03); 
-            padding: 10px 12px; 
+        .section-note {
+            font-size: 12px;
+            color: var(--muted);
+            margin-bottom: 14px;
+            line-height: 1.45;
+            background: rgba(255, 255, 255, 0.03);
+            padding: 10px 12px;
             border-radius: 10px;
             border-left: 2px solid var(--accent);
         }
 
-        /* QR-КОД */
-        .qr-wrap { 
-            background: #ffffff; 
-            padding: 18px; 
-            border-radius: 20px; 
-            display: inline-flex; 
-            justify-content: center; 
-            align-items: center; 
-            margin: 16px 0; 
+        .qr-wrap {
+            background: #ffffff;
+            padding: 18px;
+            border-radius: 20px;
+            display: inline-flex;
+            justify-content: center;
+            align-items: center;
+            margin: 16px 0;
             box-shadow: 0 0 25px rgba(229, 57, 53, 0.25);
             border: 3px solid rgba(229, 57, 53, 0.3);
         }
 
-        /* БЕЙДЖИ */
-        .badge { 
-            display: inline-flex; 
-            align-items: center; 
+        .badge {
+            display: inline-flex;
+            align-items: center;
             gap: 4px;
-            padding: 4px 10px; 
-            border-radius: 10px; 
-            font-size: 12px; 
-            font-weight: 700; 
-            white-space: nowrap; 
+            padding: 4px 10px;
+            border-radius: 10px;
+            font-size: 12px;
+            font-weight: 700;
+            white-space: nowrap;
         }
         .badge-green { background: var(--green-bg); color: var(--green); border: 1px solid rgba(46, 204, 113, 0.25); }
         .badge-red { background: rgba(229, 57, 53, 0.15); color: var(--red); border: 1px solid rgba(229, 57, 53, 0.25); }
         .badge-blue { background: rgba(255, 255, 255, 0.06); color: #fff; border: 1px solid rgba(255, 255, 255, 0.1); }
         .badge-gold { background: var(--gold-bg); color: var(--gold); border: 1px solid rgba(243, 156, 18, 0.25); }
 
-        /* КНОПКИ */
         button {
             width: 100%;
             padding: 13px 16px;
@@ -239,18 +233,18 @@
             gap: 6px;
             box-shadow: 0 4px 12px var(--accent-glow);
         }
-        button:hover { 
-            background: var(--accent-hover); 
+        button:hover {
+            background: var(--accent-hover);
             box-shadow: 0 6px 16px rgba(229, 57, 53, 0.45);
         }
         button:active { transform: scale(0.98); opacity: 0.9; }
         button.btn-green { background: #2e7d32; box-shadow: 0 4px 12px rgba(46, 125, 50, 0.3); }
         button.btn-red { background: var(--red); }
         button.btn-warn { background: #d35400; }
-        button.btn-sec { 
-            background: var(--elevated); 
-            color: var(--text); 
-            border: 1px solid var(--border); 
+        button.btn-sec {
+            background: var(--elevated);
+            color: var(--text);
+            border: 1px solid var(--border);
             box-shadow: none;
         }
         button.btn-sec:hover { background: rgba(255,255,255,0.04); border-color: var(--accent); }
@@ -267,8 +261,8 @@
             outline: none;
             transition: all 0.2s ease;
         }
-        input:focus, textarea:focus, select:focus { 
-            border-color: var(--accent); 
+        input:focus, textarea:focus, select:focus {
+            border-color: var(--accent);
             box-shadow: 0 0 0 2px var(--border-glow);
         }
 
@@ -280,13 +274,12 @@
             to { opacity: 1; transform: translateY(0); }
         }
 
-        /* ТАРИФЫ (ДИЗАЙН ИЗ ВТОРОГО ВАРИАНТА) */
-        .plan-card { 
-            background: var(--elevated); 
-            border-radius: 14px; 
-            padding: 16px; 
-            margin-bottom: 12px; 
-            border: 1px solid var(--border); 
+        .plan-card {
+            background: var(--elevated);
+            border-radius: 14px;
+            padding: 16px;
+            margin-bottom: 12px;
+            border: 1px solid var(--border);
             transition: all 0.2s ease;
         }
         .plan-card:hover {
@@ -302,7 +295,6 @@
             font-size: 13px;
         }
 
-        /* СПИСОК КЛИЕНТОВ */
         .client-row {
             display: flex;
             justify-content: space-between;
@@ -322,7 +314,6 @@
         .row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
         .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
 
-        /* ДЕТАЛИ / РАСКРЫВАШКИ */
         details.clean-details {
             margin-top: 12px;
             padding-top: 10px;
@@ -343,18 +334,16 @@
         details.clean-details > summary::-webkit-details-marker { display: none; }
         details.clean-details[open] > summary { color: var(--accent); margin-bottom: 8px; }
 
-        /* СТАТИСТИКА */
         .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
-        .stat-box { 
-            background: var(--elevated); 
-            border: 1px solid var(--border); 
-            border-radius: 14px; 
-            padding: 14px; 
+        .stat-box {
+            background: var(--elevated);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 14px;
         }
         .stat-num { font-size: 28px; font-weight: 800; line-height: 1.15; margin-top: 4px; }
         .stat-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
 
-        /* ПЕРЕКЛЮЧАТЕЛЬ КОМНАТ */
         .room-switcher { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
         .room-tab {
             padding: 11px 8px;
@@ -373,7 +362,6 @@
         .room-tab.active-male { border-color: var(--accent); background: rgba(229, 57, 53, 0.15); color: #fff; }
         .room-tab.active-female { border-color: var(--pink); background: rgba(255, 64, 129, 0.15); color: #fff; }
 
-        /* СХЕМА РАЗДЕВАЛКИ */
         .locker-room-box {
             background: #0d121a;
             border: 2px solid var(--border);
@@ -437,7 +425,6 @@
         }
         .hist-item:last-child { border-bottom: none; }
 
-        /* ВСПЛЫВАЮЩИЕ УВЕДОМЛЕНИЯ */
         .toast-banner {
             position: fixed;
             top: 16px;
@@ -498,7 +485,6 @@
     <div id="toast-box" class="toast-banner"></div>
 
     <div class="app-shell">
-        <!-- ВЕРХНИЙ БРЕНД-БАР -->
         <div class="app-header">
             <div class="app-logo">GYM <span>PASS</span></div>
             <div class="user-status-pill">
@@ -507,7 +493,6 @@
             </div>
         </div>
 
-        <!-- НАВИГАЦИЯ -->
         <div class="nav-bar">
             <button type="button" class="nav-item active" onclick="switchTab('pass', this)"><span class="nav-icon">📲</span>Пропуск</button>
             <button type="button" class="nav-item" onclick="switchTab('plans', this)"><span class="nav-icon">💳</span>Тарифы</button>
@@ -515,7 +500,6 @@
             <button type="button" id="nav-admin-btn" class="nav-item" style="display:none;" onclick="switchTab('admin', this)"><span class="nav-icon">🛡️</span>Админ-пульт</button>
         </div>
 
-        <!-- ВКЛАДКА 1: ПРОПУСК -->
         <div id="tab-pass" class="tab-page active">
             <div class="card" style="text-align:center;">
                 <div class="row-between" style="margin-bottom: 12px;">
@@ -536,7 +520,6 @@
             </div>
         </div>
 
-        <!-- ВКЛАДКА 2: ТАРИФЫ -->
         <div id="tab-plans" class="tab-page">
             <div class="card">
                 <h2>💳 Абонементы зала</h2>
@@ -548,7 +531,6 @@
             </div>
         </div>
 
-        <!-- ВКЛАДКА 3: О ЗАЛЕ -->
         <div id="tab-info" class="tab-page">
             <div class="card">
                 <h2>📍 Адрес и график работы</h2>
@@ -563,10 +545,8 @@
             </div>
         </div>
 
-        <!-- ВКЛАДКА 4: ПАНЕЛЬ АДМИНИСТРАТОРА -->
         <div id="tab-admin" class="tab-page">
             <div class="admin-layout">
-                <!-- ЛЕВАЯ КОЛОНКА: ЗАЛ, СТАТИСТИКА И РАЗДЕВАЛКИ -->
                 <div>
                     <div class="card">
                         <h2 style="margin-bottom:4px;">📊 Посещаемость зала</h2>
@@ -618,7 +598,6 @@
                     </div>
                 </div>
 
-                <!-- ПРАВАЯ КОЛОНКА: КЛИЕНТ, АБОНЕМЕНТ, БАЗА И РАССЫЛКА -->
                 <div>
                     <div class="card">
                         <h2>👤 Вход и клиент</h2>
@@ -633,14 +612,12 @@
                             </div>
                             <div id="sc-details" class="muted" style="margin:8px 0; line-height:1.45;"></div>
 
-                            <!-- ШАГ 1: ВХОД В ЗАЛ -->
                             <div id="sc-checkin-box" style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
                                 <label id="checkin-room-hint" class="muted" style="font-size:12px;">Номер кабинки для входа:</label>
                                 <input type="number" id="checkin-locker-num" placeholder="1 – 18" min="1" max="18">
                                 <button type="button" class="btn-green" onclick="confirmCheckin()">✅ Отметить вход и выдать ключ</button>
                             </div>
 
-                            <!-- ШАГ 2: ВЫДАЧА АБОНЕМЕНТА ПО ОПЛАТЕ -->
                             <details class="clean-details">
                                 <summary>💳 Оформить / продлить абонемент <span>▾</span></summary>
                                 <div style="margin-top:8px;">
@@ -687,7 +664,6 @@
                                 </div>
                             </details>
 
-                            <!-- ДОПОЛНИТЕЛЬНЫЕ НАСТРОЙКИ -->
                             <details class="clean-details">
                                 <summary>⚙️ Раздевалка и управление профилем <span>▾</span></summary>
                                 <div style="margin-top:8px;">
@@ -834,6 +810,7 @@
             const res = await apiPost('/api/init');
             if (res.status !== 'ok') {
                 document.getElementById('client-name').innerText = res.message || 'Ошибка доступа';
+                document.getElementById('client-top-name').innerText = 'Нет доступа';
                 return;
             }
 
@@ -1169,3 +1146,110 @@
                 plan_id: planId,
                 months: months,
                 visits_override: visitsOverride,
+                paid_amount: paidAmount,
+                add_treadmill: addTm,
+                is_student: isStud
+            });
+            notify(res.message, res.status !== 'ok');
+            if (res.status === 'ok') {
+                processScannedCode(scannedTargetId);
+                loadAdminDashboard();
+            }
+        }
+
+        async function handleRevokeClick() {
+            if (!scannedTargetId) return;
+            const btn = document.getElementById('btn-revoke-plan');
+            if (!confirmRevokeStep) {
+                confirmRevokeStep = true;
+                btn.innerText = '⚠️ Точно снять?';
+                setTimeout(() => {
+                    if (confirmRevokeStep) resetDangerButtons();
+                }, 4000);
+                return;
+            }
+            resetDangerButtons();
+            const res = await apiPost('/api/admin/revoke_plan', { target_tg_id: scannedTargetId });
+            notify(res.message, res.status !== 'ok');
+            if (res.status === 'ok') {
+                processScannedCode(scannedTargetId);
+                loadAdminDashboard();
+            }
+        }
+
+        async function handleDeleteClick() {
+            if (!scannedTargetId) return;
+            const btn = document.getElementById('btn-delete-client');
+            if (!confirmDeleteStep) {
+                confirmDeleteStep = true;
+                btn.innerText = '⚠️ Точно удалить?';
+                setTimeout(() => {
+                    if (confirmDeleteStep) resetDangerButtons();
+                }, 4000);
+                return;
+            }
+            resetDangerButtons();
+            const res = await apiPost('/api/admin/delete_client', { target_tg_id: scannedTargetId });
+            notify(res.message, res.status !== 'ok');
+            if (res.status === 'ok') {
+                document.getElementById('scanned-client-card').style.display = 'none';
+                scannedTargetId = null;
+                loadAdminDashboard();
+            }
+        }
+
+        async function loadAdminDashboard() {
+            const res = await apiPost('/api/admin/dashboard');
+            if (res.status !== 'ok') return;
+
+            totalLockersCount = res.total_lockers || 18;
+            activeVisitsByRoom = { male: {}, female: {} };
+            (res.active_visits || []).forEach(v => {
+                const r = v.room === 'female' ? 'female' : 'male';
+                activeVisitsByRoom[r][v.locker_num] = v;
+            });
+
+            const maleBusy = Object.keys(activeVisitsByRoom.male || {}).length;
+            const femaleBusy = Object.keys(activeVisitsByRoom.female || {}).length;
+            const stats = res.stats || {};
+            document.getElementById('stat-now-in-gym').innerText = stats.currently_in_gym ?? (maleBusy + femaleBusy);
+            document.getElementById('stat-rooms-split').innerText = `👨 ${maleBusy} • 👩 ${femaleBusy}`;
+            document.getElementById('stat-total-visits').innerText = stats.total_visits ?? 0;
+
+            renderLockerRoom();
+
+            const cList = document.getElementById('admin-clients-list');
+            if (!res.clients || !res.clients.length) {
+                cList.innerHTML = '<span class="muted">Пока нет клиентов</span>';
+            } else {
+                cList.innerHTML = res.clients.map(c => {
+                    const vInfo = !c.plan_name ? 'Нет абонемента' : (c.visits_left === -1 ? 'Безлимит' : `${c.visits_left} пос.`);
+                    const gIcon = c.gender === 'female' ? '👩' : '👨';
+                    return `
+                        <div class="client-row" onclick="processScannedCode('${c.tg_id}')">
+                            <div>
+                                <div style="font-weight:600; color:var(--text);">${gIcon} ${c.full_name || 'Без имени'} <span class="muted">(${c.tg_id})</span></div>
+                                <div class="muted" style="font-size:12px;">${c.plan_name || 'Без тарифа'}</div>
+                            </div>
+                            <span class="badge ${c.plan_name ? 'badge-blue' : 'badge-red'}">${vInfo}</span>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        async function sendBroadcast() {
+            const txt = document.getElementById('broadcast-text').value.trim();
+            if (!txt) {
+                notify('Введите текст рассылки', true);
+                return;
+            }
+            const res = await apiPost('/api/admin/broadcast', { text: txt });
+            notify(res.message, res.status !== 'ok');
+            if (res.status === 'ok') document.getElementById('broadcast-text').value = '';
+        }
+
+        initApp();
+    </script>
+</body>
+</html>
