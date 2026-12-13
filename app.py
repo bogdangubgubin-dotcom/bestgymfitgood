@@ -24,7 +24,8 @@ INITIAL_ADMIN_IDS = [
 
 GYM_ADDRESS = os.environ.get('GYM_ADDRESS', 'г. Харьков, пр-т Героев Харькова, 120 (2 этаж)')
 GYM_SCHEDULE = os.environ.get('GYM_SCHEDULE', 'Пн–Пт: 07:00 – 22:00\nСб–Вс: 09:00 – 20:00')
-TOTAL_LOCKERS = int(os.environ.get('TOTAL_LOCKERS', '60'))
+# По макету раздевалки: 9 сверху + 9 снизу = 18 кабинок
+TOTAL_LOCKERS = int(os.environ.get('TOTAL_LOCKERS', '18'))
 
 PLANS = {
     '10_visits': {
@@ -313,11 +314,9 @@ def verify_qr_token(qr_text):
     if not raw_input:
         return None, "Введите код, ID или @username клиента"
 
-    # 1. Если админ ввёл обычный числовой ID вручную
     if raw_input.isdigit():
         return raw_input, None
 
-    # 2. Если админ ввёл @username или имя
     if not raw_input.startswith('GYM:'):
         clean_search = raw_input.lstrip('@').lower()
         conn, db_type = get_db()
@@ -332,7 +331,6 @@ def verify_qr_token(qr_text):
             return row[0], None
         return None, "Клиент с таким ID или именем не найден в базе"
 
-    # 3. Если это динамический QR-токен GYM:id:ts:sig
     try:
         parts = raw_input.split(':')
         if len(parts) != 4:
@@ -660,6 +658,44 @@ def api_admin_checkout():
 
     return jsonify({'status': 'ok', 'message': f'Кабинка №{locker_num} освобождена ({client_name} ушёл)'})
 
+@app.route('/api/admin/locker_history', methods=['POST'])
+def api_admin_locker_history():
+    data = request.get_json(silent=True) or {}
+    admin = _check_admin(data)
+    if not admin:
+        return jsonify({'status': 'error'}), 403
+
+    locker_num = int(data.get('locker_num', 0) or 0)
+    conn, db_type = get_db()
+    cur = conn.cursor()
+    if db_type == 'postgres':
+        cur.execute("""
+            SELECT id, tg_id, client_name, check_in, check_out, status
+            FROM visits WHERE locker_num = %s
+            ORDER BY id DESC LIMIT 10
+        """, (locker_num,))
+    else:
+        cur.execute("""
+            SELECT id, tg_id, client_name, check_in, check_out, status
+            FROM visits WHERE locker_num = ?
+            ORDER BY id DESC LIMIT 10
+        """, (locker_num,))
+    rows = cur.fetchall()
+    conn.close()
+
+    history = [
+        {
+            'id': r[0],
+            'tg_id': r[1],
+            'client_name': r[2],
+            'check_in': r[3],
+            'check_out': r[4],
+            'status': r[5]
+        }
+        for r in rows
+    ]
+    return jsonify({'status': 'ok', 'locker_num': locker_num, 'history': history})
+
 @app.route('/api/admin/assign_plan', methods=['POST'])
 def api_admin_assign_plan():
     data = request.get_json(silent=True) or {}
@@ -738,7 +774,12 @@ def api_admin_dashboard():
         for r in cur.fetchall()
     ]
     conn.close()
-    return jsonify({'status': 'ok', 'active_visits': active_visits, 'clients': clients})
+    return jsonify({
+        'status': 'ok',
+        'total_lockers': TOTAL_LOCKERS,
+        'active_visits': active_visits,
+        'clients': clients
+    })
 
 @app.route('/api/admin/broadcast', methods=['POST'])
 def api_admin_broadcast():
